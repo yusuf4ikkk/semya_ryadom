@@ -1,10 +1,12 @@
 // =============================================================================
-// widgets.dart — общие элементы: стекло, фон, аватарки, кнопки, доступ к состоянию
+// widgets.dart — общие элементы: стекло как в iPhone, аватарки, кнопки,
+// голосовой ввод, доступ к состоянию. Цвета однотонные — без градиентов.
 // =============================================================================
 
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../core/config.dart';
 import '../core/util.dart';
@@ -22,90 +24,91 @@ class AppScope extends InheritedNotifier<AppState> {
       c.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
 }
 
-/// Цветные размытые пятна под стеклом
+/// Фон экрана — спокойный однотонный, как системный фон iOS
 class Backdrop extends StatelessWidget {
   const Backdrop({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    Widget blob(Alignment a, double size, Color c) => Align(
-      alignment: a,
-      child: FractionallySizedBox(
-        widthFactor: size,
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                colors: [c.withValues(alpha: .6), c.withValues(alpha: 0)],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return RepaintBoundary(
-      child: ColoredBox(
-        color: p.bg,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            blob(const Alignment(-1.4, -1.2), 1.6, p.blobs[0]),
-            blob(const Alignment(1.5, -.1), 1.4, p.blobs[1]),
-            blob(const Alignment(-.3, 1.5), 1.5, p.blobs[2]),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ColoredBox(color: context.pal.bg, child: const SizedBox.expand());
 }
 
-/// Матовое стекло: полупрозрачная заливка + светлая кромка.
-/// Настоящее размытие (blur: true) — дорогая операция, поэтому только там, где под стеклом
-/// движется содержимое (карта, лента сообщений). Над спокойным фоном оно незаметно — не тратим силы.
+/// Стекло в духе iPhone: сильное размытие того, что под ним, чуть ярче цвета
+/// (насыщенность), полупрозрачная заливка, тонкая светлая кромка и мягкая тень.
+/// blur: false — без размытия (над спокойным фоном оно незаметно, а стоит дорого).
 class Glass extends StatelessWidget {
   const Glass({
     super.key,
     required this.child,
-    this.radius = 24,
+    this.radius = 22,
     this.padding = const EdgeInsets.all(18),
-    this.strong = false,
     this.blur = false,
     this.color,
+    this.strong = false,
   });
 
   final Widget child;
   final double radius;
   final EdgeInsets padding;
-  final bool strong, blur;
+  final bool blur;
+  final bool strong; // плотнее (островок, шапка)
   final Color? color;
+
+  // Матрица насыщенности ×1.8 — цвета под стеклом становятся сочнее, как в iOS
+  static const _saturate = ColorFilter.matrix(<double>[
+    1.6, -0.5, -0.1, 0, 0, //
+    -0.2, 1.4, -0.2, 0, 0, //
+    -0.2, -0.5, 1.7, 0, 0, //
+    0, 0, 0, 1, 0,
+  ]);
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final box = Container(
+    final shape = BorderRadius.circular(radius);
+    final fill =
+        color ??
+        (strong
+            ? p.glass.withValues(alpha: (p.glass.a + .12).clamp(0, 1))
+            : p.glass);
+    Widget box = Container(
       padding: padding,
-      decoration: BoxDecoration(
-        color: color ?? (strong || blur ? p.glassHi : p.glass),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: p.glassLine),
-      ),
+      decoration: BoxDecoration(color: fill, borderRadius: shape),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: shape,
+        border: Border.all(color: p.glassEdge, width: .8),
+      ), // светлая кромка
       child: child,
     );
-    if (!blur) return box;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: box,
+    if (blur) {
+      box = ClipRRect(
+        borderRadius: shape,
+        child: BackdropFilter(
+          filter: ImageFilter.compose(
+            outer: _saturate,
+            inner: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          ),
+          child: box,
+        ),
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: shape,
+        boxShadow: [
+          BoxShadow(
+            color: p.glassShadow,
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
+      child: box,
     );
   }
 }
 
-/// Скрытый раздел не перестраивается: отдаём прошлый виджет — Flutter его не трогает.
-/// Так обновления семьи (каждые несколько секунд) перерисовывают только открытый раздел.
+/// Скрытый раздел не перестраивается: отдаём прошлый виджет — Flutter его не трогает
 mixin HiddenTabCache<T extends StatefulWidget> on State<T> {
   Widget? _cached;
 
@@ -130,7 +133,7 @@ class Narrow extends StatelessWidget {
   );
 }
 
-/// Заголовок раздела в карточке (голубой, как в настройках Telegram)
+/// Заголовок раздела в карточке
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.text, {super.key});
   final String text;
@@ -149,7 +152,7 @@ class SectionTitle extends StatelessWidget {
   );
 }
 
-/// Аватарка: фото или первая буква на градиенте Telegram; точка «в сети»
+/// Аватарка: фото или первая буква на однотонном цвете; точка «в сети»
 class Avatar extends StatelessWidget {
   const Avatar({
     super.key,
@@ -157,29 +160,24 @@ class Avatar extends StatelessWidget {
     required this.name,
     this.size = 50,
     this.live = false,
-    this.ring = false,
+    this.icon,
   });
 
   final String id, name;
   final double size;
-  final bool live, ring;
+  final bool live;
+  final IconData? icon; // вместо буквы (например, «Семья», группа)
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final bytes = state.avatarOf(id);
-    final colors = avatarColors[colorIdx(id)];
-    Widget circle = Container(
+    final bytes = icon == null ? state.avatarOf(id) : null;
+    final circle = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          colors: colors,
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-        border: ring ? Border.all(color: context.pal.acc, width: 3) : null,
+        color: avatarColors[colorIdx(id)][1],
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
@@ -193,13 +191,15 @@ class Avatar extends StatelessWidget {
               gaplessPlayback: true,
               cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
                   .round(),
-            ) // расшифровка в размере показа
+            )
+          : icon != null
+          ? Icon(icon, color: Colors.white, size: size * .5)
           : Text(
               initial(name),
               style: TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
-                fontSize: size * .38,
+                fontSize: size * .4,
               ),
             ),
     );
@@ -220,7 +220,7 @@ class Avatar extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(
                 color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF17212B)
+                    ? Colors.black
                     : Colors.white,
                 width: 2.5,
               ),
@@ -232,7 +232,7 @@ class Avatar extends StatelessWidget {
   }
 }
 
-/// Главная кнопка — голубой градиент Telegram
+/// Главная кнопка — однотонная синяя
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -249,45 +249,34 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.pal;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: danger
-            ? const LinearGradient(colors: [Color(0xFFFF7A7A), Palette.danger])
-            : p.gradient,
+    final bg = danger ? Palette.danger : context.pal.acc;
+    return Material(
+      color: onPressed == null ? bg.withValues(alpha: .5) : bg,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: (danger ? Palette.danger : p.acc).withValues(alpha: .35),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onPressed,
-          child: SizedBox(
-            height: 50,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, color: Colors.white, size: 22),
-                  const SizedBox(width: 8),
-                ],
-                Text(
+        onTap: onPressed,
+        child: SizedBox(
+          height: 50,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, color: Colors.white, size: 22),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Text(
                   label,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
                     fontSize: 16,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -295,7 +284,7 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-/// Тихая кнопка (голубая на светлом фоне) или красная (danger)
+/// Тихая кнопка (синяя на светлом) или красная (danger)
 class SoftButton extends StatelessWidget {
   const SoftButton({
     super.key,
@@ -376,4 +365,131 @@ Future<bool> confirm(
     ),
   );
   return r == true;
+}
+
+/* ---------- Голосовой ввод ---------- */
+
+final _speech = SpeechToText();
+bool? _speechOk;
+
+/// Кнопка микрофона: говорите — текст появляется в поле ввода
+class MicButton extends StatefulWidget {
+  const MicButton({
+    super.key,
+    required this.controller,
+    this.onDone,
+    this.size = 42,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback? onDone; // договорил (можно сразу отправить)
+  final double size;
+
+  @override
+  State<MicButton> createState() => _MicButtonState();
+}
+
+class _MicButtonState extends State<MicButton>
+    with SingleTickerProviderStateMixin {
+  bool _on = false;
+  String _before = '';
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    if (_on) _speech.stop();
+    super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    final s = AppScope.read(context);
+    if (_on) {
+      await _speech.stop();
+      return _stopped();
+    }
+    _speechOk ??= await _speech.initialize(
+      onStatus: (st) {
+        if ((st == 'done' || st == 'notListening') && mounted && _on) {
+          _stopped();
+        }
+      },
+      onError: (_) {
+        if (mounted && _on) _stopped();
+      },
+    );
+    if (_speechOk != true) {
+      s.toast(
+        'Голосовой ввод недоступен: разрешите доступ к микрофону (в браузере — откройте сайт в Chrome).',
+      );
+      return;
+    }
+    _before = widget.controller.text.trim();
+    setState(() => _on = true);
+    _pulse.repeat(reverse: true);
+    await _speech.listen(
+      onResult: (r) {
+        final text = r.recognizedWords;
+        widget.controller.text = _before.isEmpty ? text : '$_before $text';
+        widget.controller.selection = TextSelection.collapsed(
+          offset: widget.controller.text.length,
+        );
+        if (r.finalResult) _stopped();
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: 'ru_RU',
+        partialResults: true,
+        listenMode: ListenMode.dictation,
+        pauseFor: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  void _stopped() {
+    if (!_on) return;
+    _pulse.stop();
+    setState(() => _on = false);
+    if (widget.controller.text.trim().isNotEmpty) widget.onDone?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Tooltip(
+      message: _on ? 'Остановить' : 'Сказать голосом',
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _toggle,
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (_, child) => Container(
+            width: widget.size,
+            height: widget.size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _on ? Palette.danger : p.field,
+              boxShadow: _on
+                  ? [
+                      BoxShadow(
+                        color: Palette.danger.withValues(alpha: .35),
+                        blurRadius: 6 + 12 * _pulse.value,
+                        spreadRadius: 2 * _pulse.value,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: child,
+          ),
+          child: Icon(
+            _on ? Icons.stop_rounded : Icons.mic_none_rounded,
+            color: _on ? Colors.white : p.ink,
+            size: widget.size * .5,
+          ),
+        ),
+      ),
+    );
+  }
 }

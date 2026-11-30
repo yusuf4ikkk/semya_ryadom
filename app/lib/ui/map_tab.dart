@@ -13,9 +13,11 @@ import 'package:latlong2/latlong.dart';
 import '../core/alerts.dart';
 import '../core/config.dart';
 import '../core/models.dart';
+import '../core/keyring.dart';
 import '../core/util.dart';
 import '../services/device.dart';
 import '../state/app_state.dart';
+import 'chats_tab.dart' show openConversation;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -146,14 +148,36 @@ class _MapTabState extends State<MapTab>
             },
           ),
           children: [
-            TileLayer(
-              urlTemplate: tileUrl,
-              userAgentPackageName: 'kg.orunbekovy.orunbekovy',
-              tileBuilder: dark
-                  ? darkModeTileBuilder
-                  : null, // тёмная карта в тёмной теме
-              keepBuffer: 3,
-            ),
+            // Слой карты: схема (OpenStreetMap), спутник или гибрид (снимок + подписи и дороги)
+            if (s.mapStyle == 'scheme')
+              TileLayer(
+                urlTemplate: tileUrl,
+                userAgentPackageName: 'kg.orunbekovy.orunbekovy',
+                tileBuilder: dark
+                    ? darkModeTileBuilder
+                    : null, // тёмная карта в тёмной теме
+                keepBuffer: 3,
+              )
+            else ...[
+              TileLayer(
+                urlTemplate: satUrl,
+                userAgentPackageName: 'kg.orunbekovy.orunbekovy',
+                keepBuffer: 3,
+                maxNativeZoom: 19,
+              ),
+              if (s.mapStyle == 'hybrid') ...[
+                TileLayer(
+                  urlTemplate: roadsUrl,
+                  userAgentPackageName: 'kg.orunbekovy.orunbekovy',
+                  keepBuffer: 3,
+                ),
+                TileLayer(
+                  urlTemplate: labelsUrl,
+                  userAgentPackageName: 'kg.orunbekovy.orunbekovy',
+                  keepBuffer: 3,
+                ),
+              ],
+            ],
             // Места семьи — круги
             if (s.places.isNotEmpty)
               CircleLayer(
@@ -220,7 +244,13 @@ class _MapTabState extends State<MapTab>
                   ),
               ],
             ),
-            const SimpleAttributionWidget(source: Text('OpenStreetMap')),
+            SimpleAttributionWidget(
+              source: Text(
+                s.mapStyle == 'scheme'
+                    ? 'OpenStreetMap'
+                    : 'Esri, Maxar, OpenStreetMap',
+              ),
+            ),
           ],
         ),
 
@@ -256,7 +286,52 @@ class _MapTabState extends State<MapTab>
                 ),
                 const SizedBox(height: 8),
               ],
-              _ShareCard(s: s),
+              if (s.places.isNotEmpty && s.route?.place == null) ...[
+                SizedBox(
+                  height: 38,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final pl in s.places.values)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Glass(
+                            blur: true,
+                            radius: 19,
+                            padding: EdgeInsets.zero,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(19),
+                              onTap: () => s.routeToPlace(pl),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.directions_rounded,
+                                      size: 18,
+                                      color: p.acc,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'До «${pl.name}»',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: p.ink,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -268,9 +343,11 @@ class _MapTabState extends State<MapTab>
               top +
               (wide
                   ? 0
-                  : 96 +
-                        (s.sos != null ? 60 : 0) +
-                        (s.nearPairs.isNotEmpty ? 60 : 0)),
+                  : (s.sos != null ? 60 : 0) +
+                        (s.nearPairs.isNotEmpty ? 60 : 0) +
+                        (s.places.isNotEmpty && s.route?.place == null
+                            ? 46
+                            : 0)),
           child: AnimatedSlide(
             duration: const Duration(milliseconds: 250),
             offset: wide && sel != null
@@ -278,6 +355,10 @@ class _MapTabState extends State<MapTab>
                 : Offset.zero, // на широком экране — левее карточки
             child: Column(
               children: [
+                _ShareButton(
+                  s: s,
+                ), // передача геолокации: зелёная — идёт, серая — выключена
+                const SizedBox(height: 10),
                 _RoundButton(
                   color: Palette.danger,
                   tip: 'SOS',
@@ -300,22 +381,38 @@ class _MapTabState extends State<MapTab>
                 ),
                 const SizedBox(height: 10),
                 _RoundButton(
-                  color: p.glassHi,
+                  color: p.glass,
                   tip: 'Показать всех',
                   onTap: () => _fitAll(s),
                   child: Icon(Icons.groups_outlined, color: p.acc),
                 ),
                 const SizedBox(height: 10),
                 _RoundButton(
-                  color: p.glassHi,
+                  color: p.glass,
                   tip: 'Где я',
                   onTap: () => _me(s),
                   child: Icon(Icons.my_location, color: p.acc),
+                ),
+                const SizedBox(height: 10),
+                _RoundButton(
+                  color: p.glass,
+                  tip: 'Вид карты',
+                  onTap: () => _layers(context, s),
+                  child: Icon(Icons.layers_outlined, color: p.acc),
                 ),
               ],
             ),
           ),
         ),
+
+        // Маршрут до места («до работы»)
+        if (s.route?.place != null && sel == null)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: MediaQuery.paddingOf(context).bottom + 92,
+            child: Narrow(max: 560, child: _PlaceRouteCard(r: s.route!)),
+          ),
 
         // Карточка выбранного участника: снизу (телефон) или справа (широкий экран)
         if (sel != null)
@@ -343,6 +440,77 @@ class _MapTabState extends State<MapTab>
                   ),
                 ),
       ],
+    );
+  }
+
+  /// Выбор вида карты
+  Future<void> _layers(BuildContext context, AppState s) async {
+    await showModalBottomSheet(
+      context: context,
+      builder: (c) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Вид карты',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (final (key, label, icon) in const [
+                  ('scheme', 'Схема', Icons.map_outlined),
+                  ('sat', 'Спутник', Icons.satellite_alt_outlined),
+                  ('hybrid', 'Гибрид', Icons.layers_outlined),
+                ])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Material(
+                        color: s.mapStyle == key ? c.pal.soft2 : c.pal.field,
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            s.setMapStyle(key);
+                            Navigator.pop(c);
+                          },
+                          child: Container(
+                            height: 84,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: s.mapStyle == key
+                                    ? c.pal.acc
+                                    : Colors.transparent,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(icon, color: c.pal.acc, size: 28),
+                                const SizedBox(height: 6),
+                                Text(
+                                  label,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -405,7 +573,7 @@ class _Pill extends StatelessWidget {
         vertical: small ? 2 : 4,
       ),
       decoration: BoxDecoration(
-        color: p.glassHi,
+        color: p.glass,
         borderRadius: BorderRadius.circular(99),
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6)],
       ),
@@ -430,103 +598,6 @@ class _Pill extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Карточка «Вы передаёте геолокацию»
-class _ShareCard extends StatelessWidget {
-  const _ShareCard({required this.s});
-  final AppState s;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.pal;
-    final on = s.sharing;
-    final content = Row(
-      children: [
-        Icon(
-          on ? Icons.sensors : Icons.location_off_outlined,
-          color: on ? Colors.white : p.mute,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                on ? 'Вы передаёте геолокацию' : 'Геолокация не передаётся',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: on ? Colors.white : p.ink,
-                ),
-              ),
-              Text(
-                on
-                    ? 'Семья видит, где вы — даже если закрыть приложение'
-                    : 'Нажмите, чтобы семья вас видела',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: on ? Colors.white70 : p.mute,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 116,
-          child: on
-              ? Material(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: s.stopSharing,
-                    child: const SizedBox(
-                      height: 46,
-                      child: Center(
-                        child: Text(
-                          'Выключить',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              : PrimaryButton(label: 'Включить', onPressed: s.startSharing),
-        ),
-      ],
-    );
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 250),
-      child: on
-          ? Container(
-              key: const ValueKey('on'),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                gradient: p.gradient,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: p.acc.withValues(alpha: .35),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: content,
-            )
-          : Glass(
-              key: const ValueKey('off'),
-              radius: 20,
-              blur: true,
-              padding: const EdgeInsets.all(14),
-              child: content,
-            ),
     );
   }
 }
@@ -699,7 +770,16 @@ class _MemberCard extends StatelessWidget {
                         () => openExternal('tel:+${m.phone}'),
                         color: Palette.ok,
                       ),
-                    act(Icons.forum_outlined, 'Чат', () => s.setTab(1)),
+                    act(
+                      Icons.forum_outlined,
+                      'Чат',
+                      () => openConversation(
+                        context,
+                        s.canWrite(Keyring.dmConv(s.myId, m.id))
+                            ? Keyring.dmConv(s.myId, m.id)
+                            : 'F',
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -977,6 +1057,211 @@ class _PingState extends State<_Ping> with SingleTickerProviderStateMixin {
                 shape: BoxShape.circle,
                 color: color,
                 border: Border.all(color: Colors.white, width: 3),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Карточка «Маршрут до места»: время в пути, пешком / на машине, Яндекс / Google
+class _PlaceRouteCard extends StatelessWidget {
+  const _PlaceRouteCard({required this.r});
+  final RouteState r;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final p = context.pal;
+    final pl = r.place!;
+    final car = r.mode == 'car';
+    final ll = '${pl.lat.toStringAsFixed(6)},${pl.lng.toStringAsFixed(6)}';
+    Widget mode(String m, IconData icon, String label) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Material(
+          color: r.mode == m ? p.acc : p.field,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => s.routeToPlace(pl, m),
+            child: SizedBox(
+              height: 44,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: r.mode == m ? Colors.white : p.acc,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: r.mode == m ? Colors.white : p.acc,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Glass(
+      blur: true,
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: p.soft2,
+                child: Icon(Icons.flag_rounded, color: p.acc),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'До «${pl.name}»',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      r.info,
+                      style: TextStyle(color: p.mute, fontSize: 13.5),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: s.clearRoute,
+                icon: const Icon(Icons.close),
+                tooltip: 'Убрать маршрут',
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              mode('foot', Icons.directions_walk, 'Пешком'),
+              mode('car', Icons.directions_car_outlined, 'На машине'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton.icon(
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('Яндекс Карты'),
+                  onPressed: () => openExternal(
+                    'https://yandex.ru/maps/?rtext=~$ll&rtt=${car ? 'auto' : 'pd'}',
+                  ),
+                ),
+              ),
+              Expanded(
+                child: TextButton.icon(
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('Google Карты'),
+                  onPressed: () => openExternal(
+                    'https://www.google.com/maps/dir/?api=1&destination=$ll&travelmode=${car ? 'driving' : 'walking'}',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Кнопка передачи геолокации на карте (вместо большой плашки):
+/// зелёная с «волнами» — семья видит, где вы; серая — передача выключена
+class _ShareButton extends StatefulWidget {
+  const _ShareButton({required this.s});
+  final AppState s;
+
+  @override
+  State<_ShareButton> createState() => _ShareButtonState();
+}
+
+class _ShareButtonState extends State<_ShareButton>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s, p = context.pal, on = s.sharing;
+    if (on && !_c.isAnimating) _c.repeat();
+    if (!on && _c.isAnimating) _c.stop();
+    return Tooltip(
+      message: on
+          ? 'Вы передаёте геолокацию — нажмите, чтобы выключить'
+          : 'Включить передачу геолокации',
+      child: SizedBox(
+        width: 52,
+        height: 52,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            if (on)
+              AnimatedBuilder(
+                animation: _c,
+                builder: (_, _) => Container(
+                  width: 52 + 22 * _c.value,
+                  height: 52 + 22 * _c.value,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Palette.ok.withValues(alpha: .35 * (1 - _c.value)),
+                  ),
+                ),
+              ),
+            Material(
+              color: on ? Palette.ok : p.glass,
+              shape: const CircleBorder(),
+              elevation: 6,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () async {
+                  if (!on) return s.startSharing();
+                  if (await confirm(
+                    context,
+                    'Выключить передачу геолокации? Семья перестанет видеть, где вы.',
+                    'Выключить',
+                  )) {
+                    s.stopSharing();
+                  }
+                },
+                child: SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: Icon(
+                    on ? Icons.sensors_rounded : Icons.location_off_outlined,
+                    color: on ? Colors.white : p.mute,
+                  ),
+                ),
               ),
             ),
           ],

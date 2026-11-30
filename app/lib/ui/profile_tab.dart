@@ -82,6 +82,45 @@ class _ProfileTabState extends State<ProfileTab> with HiddenTabCache {
           MediaQuery.paddingOf(context).bottom + 110,
         ),
         children: [
+          // Передача геолокации
+          Glass(
+            child: Row(
+              children: [
+                Icon(
+                  s.sharing
+                      ? Icons.sensors_rounded
+                      : Icons.location_off_outlined,
+                  color: s.sharing ? Palette.ok : p.mute,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.sharing
+                            ? 'Вы передаёте геолокацию'
+                            : 'Геолокация не передаётся',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        s.sharing
+                            ? 'Семья видит, где вы'
+                            : 'Включите, чтобы семья вас видела',
+                        style: TextStyle(color: p.mute, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: s.sharing,
+                  onChanged: (v) => v ? s.startSharing() : s.stopSharing(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
           // Мой профиль
           Glass(
             child: Column(
@@ -139,6 +178,26 @@ class _ProfileTabState extends State<ProfileTab> with HiddenTabCache {
                   'Фото, имя и номер видят только члены семьи. По номеру родные найдут вас и напишут в WhatsApp.',
                   style: TextStyle(color: p.mute, fontSize: 13),
                 ),
+              ],
+            ),
+          ),
+          gap,
+
+          // Помощник: свой ключ Claude
+          Glass(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SectionTitle('Помощник (ИИ)'),
+                Text(
+                  'Команды («до работы», «где папа», «позвони маме») работают без ключа. '
+                  'Чтобы помощник отвечал на любые вопросы, вставьте свой ключ Claude API (console.anthropic.com). '
+                  'Ключ хранится только на этом устройстве; вместе с вопросом в Claude уходят имена родных, '
+                  'их места и заряд — чтобы помощник понимал, о ком речь.',
+                  style: TextStyle(color: p.mute, fontSize: 13),
+                ),
+                const SizedBox(height: 10),
+                _AiKeyField(initial: s.aiKey, onSave: s.setAiKey),
               ],
             ),
           ),
@@ -312,6 +371,82 @@ class _ProfileTabState extends State<ProfileTab> with HiddenTabCache {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Поле ключа Claude: скрыт точками, кнопки «Сохранить» и «Убрать»
+class _AiKeyField extends StatefulWidget {
+  const _AiKeyField({required this.initial, required this.onSave});
+  final String initial;
+  final Future<void> Function(String) onSave;
+
+  @override
+  State<_AiKeyField> createState() => _AiKeyFieldState();
+}
+
+class _AiKeyFieldState extends State<_AiKeyField> {
+  late final _c = TextEditingController(text: widget.initial);
+  bool _show = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final has = widget.initial.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _c,
+          obscureText: !_show,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            hintText: 'sk-ant-…',
+            prefixIcon: const Icon(Icons.key_outlined),
+            suffixIcon: IconButton(
+              icon: Icon(_show ? Icons.visibility_off : Icons.visibility),
+              onPressed: () => setState(() => _show = !_show),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: SoftButton(
+                label: 'Сохранить',
+                onPressed: () async {
+                  await widget.onSave(_c.text);
+                  if (context.mounted) {
+                    AppScope.read(context).toast(
+                      _c.text.trim().isEmpty ? 'Ключ убран' : 'Ключ сохранён — помощник отвечает на любые вопросы',
+                    );
+                  }
+                },
+              ),
+            ),
+            if (has) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: SoftButton(
+                  label: 'Убрать',
+                  danger: true,
+                  onPressed: () async {
+                    _c.clear();
+                    await widget.onSave('');
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 }

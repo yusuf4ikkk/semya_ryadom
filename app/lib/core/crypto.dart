@@ -1,9 +1,13 @@
 // =============================================================================
-// crypto.dart — шифрование кодом семьи. Байт в байт как на сайте (js/crypto.js):
+// crypto.dart — шифрование.
+//
+// Общий ключ семьи — байт в байт как на сайте (js/crypto.js):
 //   ключ:   PBKDF2-HMAC-SHA256(код, соль 'semya-ryadom/v1', 150 000 итераций) → AES-256
 //   канал:  'semyaryadom/v1/' + первые 40 hex-символов SHA-256('topic|' + код)
 //   данные: base64( IV(12 байт) + шифротекст + тег GCM(16 байт) ) от JSON
-// Поэтому родные с сайта и из приложения — в одной семье.
+//
+// Личные чаты и группы — свои ключи (keyring.dart): их не прочитает
+// даже член семьи, знающий код семьи.
 // =============================================================================
 
 import 'dart:convert';
@@ -12,33 +16,26 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
-class FamilyCrypto {
-  FamilyCrypto._(this._key, this.topic);
+/// Шифр AES-256-GCM с одним ключом: seal — зашифровать объект, unseal — расшифровать
+class KeyBox {
+  KeyBox(this._key);
 
   final SecretKey _key;
-
-  /// Адрес канала семьи на MQTT-сервере
-  final String topic;
 
   static final _aes = AesGcm.with256bits();
   static final _rand = Random.secure();
 
-  /// Получить ключ и адрес канала из кода семьи
-  static Future<FamilyCrypto> fromCode(String code) async {
-    final pbkdf2 = Pbkdf2(macAlgorithm: Hmac.sha256(), iterations: 150000, bits: 256);
-    final key = await pbkdf2.deriveKeyFromPassword(
-      password: code,
-      nonce: utf8.encode('semya-ryadom/v1'),
-    );
-    final hash = await Sha256().hash(utf8.encode('topic|$code'));
-    final hex = hash.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return FamilyCrypto._(key, 'semyaryadom/v1/${hex.substring(0, 40)}');
-  }
+  /// Шифр из 32 байт ключа
+  factory KeyBox.fromBytes(List<int> key) => KeyBox(SecretKey(key));
 
   /// Зашифровать объект → строка base64. iv — только для тестов.
   Future<String> seal(Map<String, dynamic> obj, {List<int>? iv}) async {
     final nonce = iv ?? List<int>.generate(12, (_) => _rand.nextInt(256));
-    final box = await _aes.encrypt(utf8.encode(jsonEncode(obj)), secretKey: _key, nonce: nonce);
+    final box = await _aes.encrypt(
+      utf8.encode(jsonEncode(obj)),
+      secretKey: _key,
+      nonce: nonce,
+    );
     final out = Uint8List(12 + box.cipherText.length + 16)
       ..setAll(0, nonce)
       ..setAll(12, box.cipherText)
@@ -62,5 +59,35 @@ class FamilyCrypto {
     } catch (_) {
       return null;
     }
+  }
+
+  /// 32 случайных байта (ключ группы)
+  static List<int> randomKey() =>
+      List<int>.generate(32, (_) => _rand.nextInt(256));
+}
+
+/// Общий ключ семьи и адрес канала (как на сайте)
+class FamilyCrypto extends KeyBox {
+  FamilyCrypto._(super.key, this.topic);
+
+  /// Адрес канала семьи на MQTT-сервере
+  final String topic;
+
+  /// Получить ключ и адрес канала из кода семьи
+  static Future<FamilyCrypto> fromCode(String code) async {
+    final pbkdf2 = Pbkdf2(
+      macAlgorithm: Hmac.sha256(),
+      iterations: 150000,
+      bits: 256,
+    );
+    final key = await pbkdf2.deriveKeyFromPassword(
+      password: code,
+      nonce: utf8.encode('semya-ryadom/v1'),
+    );
+    final hash = await Sha256().hash(utf8.encode('topic|$code'));
+    final hex = hash.bytes
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return FamilyCrypto._(key, 'semyaryadom/v1/${hex.substring(0, 40)}');
   }
 }

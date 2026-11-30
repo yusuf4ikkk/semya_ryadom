@@ -1,11 +1,13 @@
 // =============================================================================
-// theme.dart — оформление в стиле Telegram: светлая и тёмная («Ночь») темы
+// theme.dart — оформление: однотонные цвета Telegram (без градиентов)
+// и «стекло» в духе iPhone. Темы: светлая и тёмная.
 // =============================================================================
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Наши цвета (как CSS-переменные сайта)
+/// Наши цвета
 @immutable
 class Palette extends ThemeExtension<Palette> {
   const Palette({
@@ -14,78 +16,69 @@ class Palette extends ThemeExtension<Palette> {
     required this.mute,
     required this.line,
     required this.glass,
-    required this.glassHi,
-    required this.glassLine,
+    required this.glassEdge,
+    required this.glassShadow,
     required this.field,
     required this.bubble,
+    required this.mine,
     required this.acc,
     required this.sel,
     required this.soft,
     required this.soft2,
-    required this.grad,
-    required this.blobs,
+    required this.read,
   });
 
-  final Color bg,
-      ink,
-      mute,
-      line,
-      glass,
-      glassHi,
-      glassLine,
-      field,
-      bubble,
-      acc,
-      sel,
-      soft,
-      soft2;
-  final List<Color> grad, blobs;
+  final Color bg; // фон экрана
+  final Color ink, mute, line; // текст, второстепенный текст, разделители
+  final Color glass; // заливка стекла
+  final Color glassEdge; // светлая кромка стекла
+  final Color glassShadow; // мягкая тень под стеклом
+  final Color field; // поля ввода и строки в карточках
+  final Color bubble, mine; // пузыри: чужие и мои
+  final Color acc; // фирменный синий Telegram
+  final Color sel; // выделение
+  final Color soft, soft2; // лёгкая синяя заливка
+  final Color read; // две галочки «прочитано»
 
-  static const ok = Color(0xFF3FB24B);
-  static const near = Color(0xFFF59F2A);
-  static const danger = Color(0xFFEF4444);
+  static const ok = Color(0xFF34C759); // зелёный iOS
+  static const near = Color(0xFFFF9500); // оранжевый iOS
+  static const danger = Color(0xFFFF3B30); // красный iOS
   static const wa = Color(0xFF25D366);
 
   static const light = Palette(
-    bg: Color(0xFFEEF3F9),
-    ink: Color(0xFF0F1419),
-    mute: Color(0xFF66707A),
-    line: Color(0x140F1419),
-    glass: Color(0x94FFFFFF),
-    glassHi: Color(0xC7FFFFFF),
-    glassLine: Color(0xBFFFFFFF),
-    field: Color(0x1F6E829B),
-    bubble: Color(0xEBFFFFFF),
+    bg: Color(0xFFF2F2F7), // системный серый фон iOS
+    ink: Color(0xFF000000),
+    mute: Color(0xFF8A8A8E),
+    line: Color(0x1F3C3C43),
+    glass: Color(0xB8FFFFFF), // белое стекло ~72%
+    glassEdge: Color(0x99FFFFFF),
+    glassShadow: Color(0x14000000),
+    field: Color(0x1F767680), // как поля iOS
+    bubble: Color(0xFFFFFFFF),
+    mine: Color(0xFF3390EC),
     acc: Color(0xFF3390EC),
     sel: Color(0xFF3390EC),
     soft: Color(0x1A3390EC),
-    soft2: Color(0x333390EC),
-    grad: [Color(0xFF3EC3FF), Color(0xFF2AABEE), Color(0xFF2482E5)],
-    blobs: [Color(0xFF6FD0FF), Color(0xFF9D8CFF), Color(0xFF5EE6C8)],
+    soft2: Color(0x293390EC),
+    read: Color(0xFF7FD3FF),
   );
 
   static const dark = Palette(
-    bg: Color(0xFF0A1119),
-    ink: Color(0xFFF3F6F9),
-    mute: Color(0xFF8B9BAD),
-    line: Color(0x12FFFFFF),
-    glass: Color(0x8C17212B),
-    glassHi: Color(0xC717212B),
-    glassLine: Color(0x14FFFFFF),
-    field: Color(0x0FFFFFFF),
-    bubble: Color(0xF01E2A38),
-    acc: Color(0xFF6AB3F3),
+    bg: Color(0xFF000000),
+    ink: Color(0xFFFFFFFF),
+    mute: Color(0xFF8D8D93),
+    line: Color(0x29545458),
+    glass: Color(0xB01C1C1E), // тёмное стекло ~69%
+    glassEdge: Color(0x24FFFFFF),
+    glassShadow: Color(0x66000000),
+    field: Color(0x3D767680),
+    bubble: Color(0xFF1C1C1E),
+    mine: Color(0xFF2B6CB3),
+    acc: Color(0xFF4AA3F7),
     sel: Color(0xFF2B5278),
-    soft: Color(0x1F6AB3F3),
-    soft2: Color(0x386AB3F3),
-    grad: [Color(0xFF4FB4F5), Color(0xFF3A8FD9), Color(0xFF2B6CB3)],
-    blobs: [Color(0xFF1B4F80), Color(0xFF3A2C74), Color(0xFF0D5A5A)],
-  );
-
-  LinearGradient get gradient => LinearGradient(
-    colors: grad,
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
+    soft: Color(0x1F4AA3F7),
+    soft2: Color(0x334AA3F7),
+    read: Color(0xFF9FE0FF),
   );
 
   @override
@@ -109,8 +102,10 @@ ThemeData buildTheme(Brightness b) {
       seedColor: p.acc,
       brightness: b,
       primary: p.acc,
+      surface: b == Brightness.dark ? const Color(0xFF1C1C1E) : Colors.white,
     ),
     scaffoldBackgroundColor: p.bg,
+    splashFactory: InkSparkle.splashFactory,
   );
   return base.copyWith(
     extensions: [p],
@@ -127,12 +122,28 @@ ThemeData buildTheme(Brightness b) {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: p.acc, width: 2),
+        borderSide: BorderSide(color: p.acc, width: 1.5),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: b == Brightness.dark
+          ? const Color(0xFF1C1C1E)
+          : Colors.white,
+      showDragHandle: true,
+    ),
+    dialogTheme: DialogThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android:
+            CupertinoPageTransitionsBuilder(), // переходы «как на iPhone»
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
     ),
   );
 }

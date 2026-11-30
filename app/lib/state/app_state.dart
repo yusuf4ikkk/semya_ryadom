@@ -15,6 +15,9 @@ import 'package:mqtt5_client/mqtt5_client.dart';
 import 'package:typed_data/typed_data.dart' as typed;
 
 import '../background/service.dart';
+import '../core/assistant.dart';
+import '../core/games.dart';
+import '../core/keyring.dart';
 import '../core/alerts.dart';
 import '../core/config.dart';
 import '../core/crypto.dart';
@@ -26,13 +29,17 @@ import '../core/web_bridge.dart';
 import '../services/device.dart';
 import '../services/geo.dart';
 
+part 'chat_logic.dart';
+part 'social_logic.dart';
+
 /// Команда карте: показать точку или подогнать под несколько точек
 typedef MapCmd = ({Pos? center, double? zoom, List<LatLng>? fit});
 
 /// Построенный маршрут
 class RouteState {
-  RouteState({required this.id, required this.mode});
-  final String id, mode; // mode: foot | car
+  RouteState({required this.id, required this.mode, this.place});
+  final String id, mode; // id участника или «p:<место>»; mode: foot | car
+  final Place? place; // маршрут до сохранённого места («до работы»)
   String info = 'Определяем ваше местоположение…';
   List<LatLng>? points; // по дорогам
   bool straight = false; // сервис недоступен — линия по прямой
@@ -88,15 +95,41 @@ class AppState extends ChangeNotifier {
   String? trailFor; // чей путь показан на карте
   Timer? _trailTimer;
 
-  /* ---------- Чат ---------- */
-  final chat = <String, ChatMsg>{};
-  final _chatDeleted = <String, int>{}; // «автор:id» → когда удалено
+  /* ---------- Переписки: «Семья», личные, группы ---------- */
+  Keyring? keys; // мои ключи для личных чатов и групп
+  final chat = <String, ChatMsg>{}; // все сообщения всех переписок
+  final _chatDeleted = <String, int>{}; // «чат:автор:id» → когда удалено
   final _chatSeen =
-      <String, String>{}; // id → последняя посылка (дубли со второго сервера)
-  int chatRead = 0;
-  Timer? _saveTimer;
+      <
+        String,
+        String
+      >{}; // «чат:id» → последняя посылка (дубли со второго сервера)
+  final _undecoded =
+      <
+        String,
+        ({String conv, String sender, String id, String payload})
+      >{}; // ждут ключа
+  final myReads = <String, int>{}; // чат → до какого времени я прочитал
+  final reads =
+      <
+        String,
+        Map<String, int>
+      >{}; // участник → чат → до какого времени прочитал
+  final groups = <String, Group>{};
+  final _groupKeys = <String, KeyBox>{};
+  final typing = <String, Map<String, int>>{}; // чат → кто → когда печатал
+  String? openConv; // открытая сейчас переписка
+  int _joinedAt = 0; // когда вошёл в семью (старое — не «непрочитанное»)
+  int _typingSentAt = 0;
+  Timer? _saveTimer, _readsTimer;
   ChatMsg? sos; // последняя тревога SOS от родных (красная плашка)
   ChatMsg? ping; // место из чата, показанное на карте
+
+  /* ---------- Игры и помощник ---------- */
+  final games = <String, Game>{};
+  final assistantLog = <({bool user, String text, String? action})>[];
+  bool assistantBusy = false;
+  String aiKey = ''; // свой ключ Claude (хранится только в телефоне)
 
   /* ---------- Интерфейс ---------- */
   int tab = 0; // 0 карта · 1 чат · 2 семья · 3 профиль
@@ -104,6 +137,7 @@ class AppState extends ChangeNotifier {
   RouteState? route;
   int _routeSeq = 0;
   ThemeMode themeMode = ThemeMode.system;
+  String mapStyle = 'scheme'; // вид карты: scheme | sat | hybrid
   bool foreground = true; // приложение на экране
 
   final toasts = StreamController<String>.broadcast(); // сообщения пользователю
@@ -126,6 +160,14 @@ class AppState extends ChangeNotifier {
 
     myId = Store.get('id') ?? rid(9);
     await Store.set('id', myId);
+    // Мои ключи для личных чатов и групп (зерно не покидает телефон)
+    var seed = Store.get('idkey');
+    if (seed == null) {
+      seed = Keyring.newSeed();
+      await Store.set('idkey', seed);
+    }
+    keys = await Keyring.fromSeed(myId, seed);
+    aiKey = Store.get('aikey') ?? '';
     myName = Store.get('name') ?? '';
     myPhone = Store.get('phone') ?? '';
     myAvatar = Store.get('avatar') ?? '';
@@ -140,6 +182,9 @@ class AppState extends ChangeNotifier {
       _ => ThemeMode.system,
     };
     tab = (int.tryParse(Store.get('tab') ?? '') ?? 0).clamp(0, 3);
+    mapStyle = const ['scheme', 'sat', 'hybrid'].contains(Store.get('mapStyle'))
+        ? Store.get('mapStyle')!
+        : 'scheme';
 
     geo.onChange = _dirty;
     bgOn('pos').listen(_onBgPos); // позиция от фоновой службы (Android)
@@ -195,6 +240,9 @@ class AppState extends ChangeNotifier {
 
   void toast(String t) => toasts.add(t);
 
+  /// Перерисовать экран (для частей библиотеки: chat_logic, social_logic)
+  void _changed() => notifyListeners();
+
   /* =================================================================== */
   /*                            Вход и выход                             */
   /* =================================================================== */
@@ -246,6 +294,8 @@ class AppState extends ChangeNotifier {
     fitted = false;
     sos = null;
     _loadChat();
+    games.clear();
+    assistantLog.clear();
     _loadPlacesAndTrails();
 
     _connect();
@@ -290,7 +340,10 @@ class AppState extends ChangeNotifier {
     code = null;
     members.clear();
     chat.clear();
+    groups.clear();
+    games.clear();
     selected = null;
+    openConv = null;
     _clearRoute();
     await Store.set('code', null);
     await Store.set('sharing', '0');
@@ -341,11 +394,15 @@ class AppState extends ChangeNotifier {
   Future<void> _dial(MqttClient c, String? b) async {
     while (_clients.contains(c) && base == b) {
       try {
+        c.autoReconnect = true; // включаем снова перед каждой попыткой
         await c.connect();
         if (_connected(c)) return;
       } catch (_) {}
       // после неудачной попытки — просто закрыть соединение (автопереподключение остаётся)
       try {
+        // Сначала выключаем автопереподключение: иначе библиотека попытается
+        // переподключиться через уже закрытое соединение и бросит ошибку
+        c.autoReconnect = false;
         c.disconnect();
       } catch (_) {}
       await Future.delayed(const Duration(seconds: 5));
@@ -368,7 +425,16 @@ class AppState extends ChangeNotifier {
       });
     }
     if (first) {
-      for (final t in ['$base/m/+', '$base/a/+', '$base/c/+/+', '$base/p/+']) {
+      for (final t in [
+        '$base/m/+',
+        '$base/a/+',
+        '$base/c/+/+',
+        '$base/p/+', // участники, фото, чат семьи, места
+        '$base/d/+/+', '$base/gr/+', '$base/g/+/+', // личные чаты, группы
+        '$base/r/+',
+        '$base/t/+',
+        '$base/gm/+', // «прочитано», «печатает…», игры
+      ]) {
         c.subscribe(t, MqttQos.atLeastOnce);
       }
     }
@@ -376,6 +442,7 @@ class AppState extends ChangeNotifier {
     _publishAvatar([c]); // своё фото
     _publishPlaces([c]); // места семьи (чтобы не пропали с сервера)
     _flushChat([c]); // сообщения, написанные без связи
+    _publishReads([c]); // до чего я дочитал
     _dirty();
   }
 
@@ -401,7 +468,13 @@ class AppState extends ChangeNotifier {
     if (b == null || fc == null || !topic.startsWith('$b/')) return;
     final parts = topic.substring(b.length + 1).split('/');
     if (parts.length == 3 && parts[0] == 'c') {
-      return _onChat(parts[1], parts[2], payload);
+      return _onChatMsg('F', parts[1], parts[2], payload, b);
+    }
+    if (parts.length == 3 && parts[0] == 'd') {
+      return _onChatMsg(parts[1], '', parts[2], payload, b);
+    }
+    if (parts.length == 3 && parts[0] == 'g') {
+      return _onChatMsg('G${parts[1]}', '', parts[2], payload, b);
     }
     if (parts.length != 2) return;
     final kind = parts[0], id = parts[1];
@@ -410,6 +483,10 @@ class AppState extends ChangeNotifier {
     if (payload.isEmpty) return;
     if (kind == 'a') return _onAvatar(id, payload, b);
     if (kind == 'p') return _onPlace(id, payload, b);
+    if (kind == 'gr') return _onGroup(id, payload, b);
+    if (kind == 'r') return _onReads(id, payload, b);
+    if (kind == 't') return _onTyping(id, payload, b);
+    if (kind == 'gm') return _onGame(id, payload, b);
     if (kind != 'm') return;
 
     final m = await fc.unseal(payload);
@@ -435,9 +512,11 @@ class AppState extends ChangeNotifier {
 
     final mem = Member.parse(m, id);
     if (mem == null) return;
+    final newKey = mem.pk != null && old?.pk != mem.pk;
     members[id] = mem;
     if (mem.hasPos) lastKnown[id] = (p: mem.pos!, ts: mem.ts);
     _addTrail(mem);
+    if (newKey) _retryUndecoded();
     _dirty();
   }
 
@@ -471,6 +550,7 @@ class AppState extends ChangeNotifier {
     acc: sharing ? lastAcc : null,
     bat: batLevel,
     chg: batCharging,
+    pk: keys?.publicKey,
   );
 
   /// Сообщить семье своё состояние
@@ -532,6 +612,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setMapStyle(String v) async {
+    mapStyle = v;
+    await Store.set('mapStyle', v);
+    notifyListeners();
+  }
+
   Future<void> setRadius(int r) async {
     radius = r;
     alerts.reset();
@@ -549,8 +635,7 @@ class AppState extends ChangeNotifier {
     if (t == tab) return;
     tab = t;
     Store.set('tab', '$t');
-    bgInvoke('chatVisible', {'on': t == 1 && foreground});
-    if (t == 1) markRead();
+    if (t != 1) openConv = null;
     notifyListeners();
   }
 
@@ -762,275 +847,16 @@ class AppState extends ChangeNotifier {
   void _refreshRoute() {
     final r = route;
     if (r == null || r.at == 0 || now() - r.at < 30000) return;
-    final to = lastKnown[r.id]?.p, from = myPos;
+    final to = r.place != null
+            ? (lat: r.place!.lat, lng: r.place!.lng)
+            : lastKnown[r.id]?.p,
+        from = myPos;
     if (to != null &&
         from != null &&
         (dist(to, r.to!) > 100 || dist(from, r.from!) > 100)) {
       r.at = now();
       _drawRoute(r, from, to, fit: false);
     }
-  }
-
-  /* =================================================================== */
-  /*                                 Чат                                  */
-  /* =================================================================== */
-
-  String get _chatKey => 'chat_${base!.substring(base!.length - 16)}';
-  bool _tooOld(int ts) => now() - ts > chatTtl * 1000;
-
-  void _loadChat() {
-    chat.clear();
-    _chatDeleted.clear();
-    _chatSeen.clear();
-    try {
-      for (final j in (jsonDecode(Store.get(_chatKey) ?? '[]') as List)) {
-        final m = ChatMsg.parse(Map<String, dynamic>.from(j as Map));
-        if (m != null && !_tooOld(m.ts)) chat[m.id] = m;
-      }
-    } catch (_) {}
-    try {
-      (jsonDecode(Store.get('${_chatKey}_del') ?? '{}') as Map).forEach((k, v) {
-        if (v is num && !_tooOld(v.toInt())) {
-          _chatDeleted[k as String] = v.toInt();
-        }
-      });
-    } catch (_) {}
-    // Первый вход в эту семью: старая переписка не считается непрочитанной
-    final read = Store.get('${_chatKey}_read');
-    chatRead = read == null ? now() : int.tryParse(read) ?? 0;
-    if (read == null) Store.set('${_chatKey}_read', '$chatRead');
-  }
-
-  void _saveChat() {
-    _saveTimer ??= Timer(const Duration(milliseconds: 400), _saveChatNow);
-  }
-
-  void _saveChatNow() {
-    _saveTimer?.cancel();
-    _saveTimer = null;
-    if (base == null) return;
-    final all = chat.values.where((m) => !_tooOld(m.ts)).toList()
-      ..sort((a, b) => a.ts.compareTo(b.ts));
-    final keep = all.length > chatKeep
-        ? all.sublist(all.length - chatKeep)
-        : all;
-    if (keep.length < chat.length) {
-      chat
-        ..clear()
-        ..addEntries(keep.map((m) => MapEntry(m.id, m)));
-    }
-    Store.set(
-      _chatKey,
-      jsonEncode([for (final m in keep) m.toJson(withPending: true)]),
-    );
-    Store.set('${_chatKey}_del', jsonEncode(_chatDeleted));
-  }
-
-  Future<void> _forgetChat() async {
-    for (final k in ['', '_del', '_read']) {
-      await Store.set('$_chatKey$k', null);
-    }
-    chat.clear();
-    _chatDeleted.clear();
-  }
-
-  /// Сообщения по времени
-  List<ChatMsg> get chatSorted =>
-      chat.values.toList()..sort((a, b) => a.ts.compareTo(b.ts));
-
-  int get unread =>
-      chat.values.where((m) => m.from != myId && m.ts > chatRead).length;
-
-  void markRead() {
-    if (tab != 1 || !foreground) return;
-    var last = chatRead;
-    for (final m in chat.values) {
-      if (m.ts > last) last = m.ts;
-    }
-    if (last > chatRead) {
-      chatRead = last;
-      Store.set('${_chatKey}_read', '$chatRead');
-    }
-  }
-
-  String _topicOf(String from, String id) => '$base/c/$from/$id';
-
-  /// Отправить сообщение. type: text | loc | sos
-  Future<void> sendChat(String type, String text, [Pos? pos]) async {
-    if (_fc == null) return;
-    final t = text.trim();
-    final m = ChatMsg(
-      id: rid(12),
-      from: myId,
-      name: myName,
-      ts: now(),
-      type: type,
-      text: t.length > chatMax ? t.substring(0, chatMax) : t,
-      lat: pos?.lat,
-      lng: pos?.lng,
-      pending: true, // часики, пока не ушло
-    );
-    chat[m.id] = m;
-    _saveChat();
-    notifyListeners();
-    await _flushChat();
-  }
-
-  // Отправить всё, что не ушло, и повторить свои метки удаления
-  Future<void> _flushChat([List<MqttClient>? targets]) async {
-    final fc = _fc, b = base;
-    if (fc == null) return;
-    final live = (targets ?? _clients).where(_connected).toList();
-    if (live.isEmpty) return;
-    var changed = false;
-    for (final m in chat.values.toList()) {
-      if (!m.pending || m.from != myId) continue;
-      final payload = await fc.seal(m.toJson());
-      if (base != b) return;
-      for (final c in live) {
-        _pub(c, _topicOf(myId, m.id), payload, chatTtl);
-      }
-      m.pending = false;
-      changed = true;
-    }
-    for (final e in _chatDeleted.entries.toList()) {
-      if (!e.key.startsWith('$myId:')) continue;
-      final id = e.key.substring(myId.length + 1);
-      final payload = await fc.seal({
-        'id': id,
-        'from': myId,
-        'ts': e.value,
-        'type': 'del',
-        'text': '',
-      });
-      if (base != b) return;
-      for (final c in live) {
-        _pub(c, _topicOf(myId, id), payload, chatTtl);
-      }
-    }
-    if (changed) {
-      _saveChat();
-      notifyListeners();
-    }
-  }
-
-  /// Удалить своё сообщение у всех (зашифрованная метка удаления)
-  Future<void> deleteMsg(String id) async {
-    final m = chat[id];
-    if (m == null || m.from != myId || _fc == null) return;
-    chat.remove(id);
-    _chatDeleted['$myId:$id'] = now();
-    _saveChatNow();
-    notifyListeners();
-    if (m.pending) return;
-    final payload = await _fc!.seal({
-      'id': id,
-      'from': myId,
-      'ts': now(),
-      'type': 'del',
-      'text': '',
-    });
-    for (final c in _clients) {
-      _pub(c, _topicOf(myId, id), payload, chatTtl);
-    }
-  }
-
-  Future<void> sendLocation() async {
-    final p = myPos ?? await _posOnce();
-    if (p == null) {
-      toast(
-        'Не удалось определить ваше местоположение. Разрешите доступ к геолокации.',
-      );
-      return;
-    }
-    await sendChat('loc', 'Моё местоположение', p);
-  }
-
-  /// SOS: тревога всей семье с местоположением; включаем передачу, чтобы семья видела и дальше
-  Future<void> sendSOS() async {
-    final p = myPos ?? await _posOnce();
-    await sendChat('sos', 'Нужна помощь!', p);
-    if (!sharing) await startSharing();
-    setTab(1);
-  }
-
-  Future<void> _onChat(String sender, String msgId, String payload) async {
-    final fc = _fc, b = base;
-    if (fc == null || payload.isEmpty || payload.length > 12000) {
-      return; // пустым не доверяем
-    }
-    final delKey = '$sender:$msgId';
-    if (_chatDeleted.containsKey(delKey)) return; // удалено — не «воскрешаем»
-    if (_chatSeen[msgId] == payload) return; // та же посылка со второго сервера
-    _chatSeen[msgId] = payload;
-
-    final m = await fc.unseal(payload);
-    if (base != b || m == null || m['id'] != msgId || m['from'] != sender) {
-      return;
-    }
-
-    if (m['type'] == 'del' && m['ts'] is num) {
-      // метка удаления (зашифрована кодом семьи — значит, от члена семьи)
-      _chatDeleted[delKey] = (m['ts'] as num).toInt();
-      chat.remove(msgId);
-      _saveChat();
-      _dirty();
-      return;
-    }
-
-    final msg = ChatMsg.parse(m);
-    if (msg == null ||
-        _tooOld(msg.ts) ||
-        chat.containsKey(msgId) ||
-        _chatDeleted.containsKey(delKey)) {
-      return;
-    }
-    msg.pending = false;
-    chat[msgId] = msg;
-    _saveChat();
-
-    // Свежее сообщение от родных — уведомить
-    if (msg.from != myId &&
-        now() - msg.ts < 10 * 60 * 1000 &&
-        msg.ts > chatRead) {
-      if (msg.type == 'sos') {
-        sos = msg;
-        if (!bgActive) {
-          notify(
-            'SOS: ${msg.name}',
-            'Нужна помощь! Откройте приложение, чтобы увидеть, где он.',
-            urgent: true,
-          );
-        }
-      } else if (!bgActive && (tab != 1 || !foreground)) {
-        notify(
-          msg.name,
-          msg.type == 'loc' ? 'Отправил(а) местоположение' : msg.text,
-        );
-      }
-    }
-    markRead();
-    _dirty();
-  }
-
-  /// Показать место из сообщения на карте (временная метка на минуту)
-  void showOnMap(ChatMsg m) {
-    if (!m.hasPos) return;
-    ping = m;
-    setTab(0);
-    mapCmds.add((center: (lat: m.lat!, lng: m.lng!), zoom: 16, fit: null));
-    Timer(const Duration(minutes: 1), () {
-      if (ping == m) {
-        ping = null;
-        notifyListeners();
-      }
-    });
-    notifyListeners();
-  }
-
-  void dismissSos() {
-    sos = null;
-    notifyListeners();
   }
 
   /* =================================================================== */
@@ -1206,8 +1032,8 @@ class AppState extends ChangeNotifier {
   /// Приложение на экране или свёрнуто
   void setForeground(bool v) {
     foreground = v;
-    bgInvoke('chatVisible', {'on': v && tab == 1});
-    if (v) markRead();
+    bgInvoke('chatVisible', {'conv': v ? openConv : null});
+    if (v && openConv != null) markRead(openConv!);
   }
 
   /// Ссылка-приглашение

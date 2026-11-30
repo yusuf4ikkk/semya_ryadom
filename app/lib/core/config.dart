@@ -18,9 +18,17 @@ const brokers = [
   (host: 'broker.hivemq.com', port: 8884, path: '/mqtt'),
 ];
 
-const geoUrl = 'https://nominatim.openstreetmap.org/reverse'; // адрес по координатам
+const geoUrl =
+    'https://nominatim.openstreetmap.org/reverse'; // адрес по координатам
 const routeUrl = 'https://routing.openstreetmap.de'; // построение маршрута
 const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+// Спутник и гибрид — снимки Esri World Imagery + подписи мест и дороги поверх
+const satUrl =
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const roadsUrl =
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
+const labelsUrl =
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 const userAgent = 'Orunbekovy/1.0 (family locator app)'; // OpenStreetMap просит представляться
 
 const stale = Duration(minutes: 3); // позиция старше — устаревшая
@@ -37,7 +45,14 @@ final avaRe = RegExp(r'^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$');
 const chatTtl = 7 * 86400; // секунд на сервере
 const chatKeep = 300; // в телефоне
 const chatMax = 2000; // символов в сообщении
-const quickPhrases = ['Я дома', 'Выезжаю', 'Скоро буду', 'Всё хорошо', 'Перезвони мне', 'Где ты?'];
+const quickPhrases = [
+  'Я дома',
+  'Выезжаю',
+  'Скоро буду',
+  'Всё хорошо',
+  'Перезвони мне',
+  'Где ты?',
+];
 
 /// Градиенты аватарок — как у Telegram и на сайте
 const avatarColors = [

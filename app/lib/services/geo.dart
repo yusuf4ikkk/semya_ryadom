@@ -61,10 +61,17 @@ class Geocoder {
       _pending.add(q.id);
       try {
         final r = await http
-            .get(Uri.parse('$geoUrl?format=jsonv2&lat=${q.p.lat.toStringAsFixed(6)}&lon=${q.p.lng.toStringAsFixed(6)}'
-                '&zoom=18&addressdetails=1&accept-language=ru'), headers: _headers)
+            .get(
+              Uri.parse(
+                '$geoUrl?format=jsonv2&lat=${q.p.lat.toStringAsFixed(6)}&lon=${q.p.lng.toStringAsFixed(6)}'
+                '&zoom=18&addressdetails=1&accept-language=ru',
+              ),
+              headers: _headers,
+            )
             .timeout(const Duration(seconds: 12));
-        if (r.statusCode == 200) text = format(jsonDecode(utf8.decode(r.bodyBytes)));
+        if (r.statusCode == 200) {
+          text = format(jsonDecode(utf8.decode(r.bodyBytes)));
+        }
         if (text != null) {
           _cache[key] = text;
           if (_cache.length > 300) _cache.remove(_cache.keys.first);
@@ -75,7 +82,12 @@ class Geocoder {
     final old = addr[q.id];
     addr[q.id] = text != null
         ? (p: q.p, text: text, at: now(), failed: false)
-        : (p: old?.p ?? q.p, text: old?.text, at: now(), failed: old?.text == null);
+        : (
+            p: old?.p ?? q.p,
+            text: old?.text,
+            at: now(),
+            failed: old?.text == null,
+          );
     onChange?.call();
     Timer(Duration(milliseconds: net ? 1100 : 0), () {
       _busy = false;
@@ -88,18 +100,80 @@ class Geocoder {
     if (j is! Map) return null;
     final a = (j['address'] is Map) ? j['address'] as Map : const {};
     String? s(String k) => a[k] is String ? a[k] as String : null;
-    final street = s('road') ?? s('pedestrian') ?? s('footway') ?? s('street') ?? s('residential') ?? s('path') ??
-        s('square') ?? s('neighbourhood') ?? s('quarter') ?? s('suburb');
-    final place = s('city') ?? s('town') ?? s('village') ?? s('hamlet') ?? s('municipality') ?? s('county');
+    final street =
+        s('road') ??
+        s('pedestrian') ??
+        s('footway') ??
+        s('street') ??
+        s('residential') ??
+        s('path') ??
+        s('square') ??
+        s('neighbourhood') ??
+        s('quarter') ??
+        s('suburb');
+    final place =
+        s('city') ??
+        s('town') ??
+        s('village') ??
+        s('hamlet') ??
+        s('municipality') ??
+        s('county');
     final out = <String>[];
     final b = s('building');
-    final poi = s('amenity') ?? s('shop') ?? (b != null && b != 'yes' ? b : null);
+    final poi =
+        s('amenity') ?? s('shop') ?? (b != null && b != 'yes' ? b : null);
     if (poi != null) out.add(poi);
-    if (street != null) out.add(street + (s('house_number') != null ? ', ${s('house_number')}' : ''));
+    if (street != null) {
+      out.add(
+        street + (s('house_number') != null ? ', ${s('house_number')}' : ''),
+      );
+    }
     if (place != null && !out.contains(place)) out.add(place);
-    var res = out.isNotEmpty ? out.join(', ') : (j['display_name'] is String ? j['display_name'] as String : '');
+    var res = out.isNotEmpty
+        ? out.join(', ')
+        : (j['display_name'] is String ? j['display_name'] as String : '');
     if (res.length > 160) res = res.substring(0, 160);
     return res.isEmpty ? null : res;
+  }
+}
+
+/// Найти адрес: «Чуй 114, Бишкек» → до 6 вариантов (название, точка)
+Future<List<({String name, Pos p})>> searchAddress(
+  String q, {
+  Pos? near,
+}) async {
+  if (q.trim().length < 3) return const [];
+  try {
+    final box = near == null
+        ? ''
+        : '&viewbox=${near.lng - .5},${near.lat + .5},${near.lng + .5},${near.lat - .5}';
+    final r = await http
+        .get(
+          Uri.parse(
+            'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=ru&addressdetails=1'
+            '&q=${Uri.encodeQueryComponent(q.trim())}$box',
+          ),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 12));
+    if (r.statusCode != 200) return const [];
+    final list = jsonDecode(utf8.decode(r.bodyBytes));
+    if (list is! List) return const [];
+    return [
+      for (final j in list)
+        if (j is Map &&
+            double.tryParse('${j['lat']}') != null &&
+            double.tryParse('${j['lon']}') != null)
+          (
+            name: Geocoder.format(j) ?? (j['display_name'] as String? ?? ''),
+            p: (
+              lat: double.parse('${j['lat']}'),
+              lng: double.parse('${j['lon']}'),
+            ),
+          ),
+    ];
+  } catch (_) {
+    return const [];
   }
 }
 
@@ -115,20 +189,33 @@ Future<RouteResult?> fetchRoute(Pos from, Pos to, String mode) async {
   final profile = mode == 'car' ? 'routed-car' : 'routed-foot';
   try {
     final r = await http
-        .get(Uri.parse('$routeUrl/$profile/route/v1/driving/'
+        .get(
+          Uri.parse(
+            '$routeUrl/$profile/route/v1/driving/'
             '${from.lng.toStringAsFixed(6)},${from.lat.toStringAsFixed(6)};${to.lng.toStringAsFixed(6)},${to.lat.toStringAsFixed(6)}'
-            '?overview=full&geometries=geojson'), headers: _headers)
+            '?overview=full&geometries=geojson',
+          ),
+          headers: _headers,
+        )
         .timeout(const Duration(seconds: 15));
     if (r.statusCode != 200) return null;
     final j = jsonDecode(r.body);
-    final best = (j is Map && j['routes'] is List && (j['routes'] as List).isNotEmpty) ? j['routes'][0] : null;
+    final best =
+        (j is Map && j['routes'] is List && (j['routes'] as List).isNotEmpty)
+        ? j['routes'][0]
+        : null;
     final coords = best?['geometry']?['coordinates'];
     if (coords is! List || coords.length < 2) return null;
     final pts = [
       for (final c in coords)
-        if (c is List && c.length >= 2) LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())
+        if (c is List && c.length >= 2)
+          LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()),
     ];
-    return RouteResult(pts, (best['distance'] as num).toDouble(), (best['duration'] as num).toDouble());
+    return RouteResult(
+      pts,
+      (best['distance'] as num).toDouble(),
+      (best['duration'] as num).toDouble(),
+    );
   } catch (_) {
     return null;
   }

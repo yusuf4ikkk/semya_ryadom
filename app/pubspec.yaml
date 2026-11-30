@@ -55,6 +55,7 @@ dependencies:
   flutter_web_plugins:
     sdk: flutter
   flutter_background_service: ^5.1.0
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_test:

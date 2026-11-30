@@ -19,6 +19,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../core/config.dart';
+import '../core/keyring.dart';
 import '../core/store.dart';
 import '../services/device.dart';
 import 'watcher.dart';
@@ -151,7 +152,12 @@ Future<void> _serviceMain(ServiceInstance service) async {
     }
   }
 
+  // Мои ключи для личных чатов и групп — то же «зерно», что у окна приложения
+  final seed = Store.get('idkey');
+  final keys = seed == null ? null : await Keyring.fromSeed(info().id, seed);
+
   final w = FamilyWatcher(
+    keys: keys,
     info: info,
     code: code,
     onAlert: (t, b, urgent) => notify(t, b, urgent: urgent),
@@ -216,7 +222,11 @@ Future<void> _serviceMain(ServiceInstance service) async {
     w.announce();
   });
   service.on('sharing').listen((e) => setSharing(e?['on'] == true));
-  service.on('chatVisible').listen((e) => w.chatVisible = e?['on'] == true);
+  service
+      .on('chatVisible')
+      .listen(
+        (e) => w.openConv = e?['conv'] as String?,
+      ); // открытая переписка — без уведомлений
   service.on('leave').listen((_) async {
     await w.leave();
     hb.cancel();

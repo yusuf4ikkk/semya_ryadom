@@ -6,7 +6,18 @@ import 'package:web/web.dart' as web;
 Map<String, String> legacyProfile() {
   final out = <String, String>{};
   try {
-    for (final k in ['id', 'name', 'phone', 'avatar', 'avatarTs', 'code', 'sharing', 'theme', 'radius', 'allPairs']) {
+    for (final k in [
+      'id',
+      'name',
+      'phone',
+      'avatar',
+      'avatarTs',
+      'code',
+      'sharing',
+      'theme',
+      'radius',
+      'allPairs',
+    ]) {
       final v = web.window.localStorage.getItem('sr_$k');
       if (v != null) out[k] = v;
     }
@@ -35,7 +46,11 @@ String pageUrl() {
 /// Показать код семьи в адресной строке (как в HTML-версии: можно скопировать ссылку)
 void setLinkCode(String prettyCode) {
   try {
-    web.window.history.replaceState(null, '', prettyCode.isEmpty ? pageUrl() : '${pageUrl()}#$prettyCode');
+    web.window.history.replaceState(
+      null,
+      '',
+      prettyCode.isEmpty ? pageUrl() : '${pageUrl()}#$prettyCode',
+    );
   } catch (_) {}
 }
 

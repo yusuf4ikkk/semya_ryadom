@@ -23,31 +23,40 @@ import '../core/util.dart';
 
 /// Разрешение на геолокацию. Возвращает текст ошибки или null, если всё хорошо.
 Future<String?> ensureLocation() async {
-  if (!await Geolocator.isLocationServiceEnabled()) return 'Включите геолокацию (GPS) в настройках телефона.';
+  if (!await Geolocator.isLocationServiceEnabled()) {
+    return 'Включите геолокацию (GPS) в настройках телефона.';
+  }
   var p = await Geolocator.checkPermission();
   if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
   if (p == LocationPermission.deniedForever) {
     return 'Доступ к геолокации запрещён навсегда. Разрешите его в настройках телефона: Приложения → $appName → Разрешения.';
   }
-  if (p == LocationPermission.denied) return 'Без доступа к геолокации семья не увидит, где вы.';
+  if (p == LocationPermission.denied) {
+    return 'Без доступа к геолокации семья не увидит, где вы.';
+  }
   return null;
 }
 
 /// Слежение за позицией. На Android — с постоянным уведомлением:
 /// тогда передача не прерывается, даже если свернуть приложение.
 Stream<Position> positionStream() {
-  final LocationSettings s = defaultTargetPlatform == TargetPlatform.android && !kIsWeb
+  final LocationSettings s =
+      defaultTargetPlatform == TargetPlatform.android && !kIsWeb
       ? AndroidSettings(
           accuracy: LocationAccuracy.high,
           distanceFilter: 10,
           foregroundNotificationConfig: const ForegroundNotificationConfig(
             notificationTitle: '$appName — геолокация передаётся',
-            notificationText: 'Семья видит, где вы. Выключить можно в приложении.',
+            notificationText:
+                'Семья видит, где вы. Выключить можно в приложении.',
             enableWakeLock: true,
             setOngoing: true,
           ),
         )
-      : const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 10);
+      : const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 10,
+        );
   return Geolocator.getPositionStream(locationSettings: s);
 }
 
@@ -56,7 +65,10 @@ Future<Pos?> positionOnce() async {
   if (await ensureLocation() != null) return null;
   try {
     final p = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)),
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 20),
+      ),
     );
     return (lat: p.latitude, lng: p.longitude);
   } catch (_) {
@@ -93,13 +105,18 @@ Future<void> watchBattery(void Function(int level, bool charging) cb) async {
 
 /// Выбрать фото из галереи и сжать в квадрат 160×160 JPEG (data URL, как на сайте)
 Future<String?> pickAvatar() async {
-  final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200, maxHeight: 1200);
+  final f = await ImagePicker().pickImage(
+    source: ImageSource.gallery,
+    maxWidth: 1200,
+    maxHeight: 1200,
+  );
   if (f == null) return null;
   final src = img.decodeImage(await f.readAsBytes());
   if (src == null) throw const FormatException('bad image');
   final square = img.copyResizeCropSquare(src, size: 160);
   for (final q in [82, 70, 55]) {
-    final data = 'data:image/jpeg;base64,${base64Encode(img.encodeJpg(square, quality: q))}';
+    final data =
+        'data:image/jpeg;base64,${base64Encode(img.encodeJpg(square, quality: q))}';
     if (data.length <= avaMax) return data;
   }
   throw const FormatException('too big');
@@ -138,10 +155,18 @@ Future<void> initNotifications({bool askPermission = true}) async {
 Future<bool> askNotifications() async {
   try {
     if (kIsWeb) {
-      return await _notes.resolvePlatformSpecificImplementation<WebFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission() ??
+      return await _notes
+              .resolvePlatformSpecificImplementation<
+                WebFlutterLocalNotificationsPlugin
+              >()
+              ?.requestNotificationsPermission() ??
           false;
     }
-    return await _notes.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission() ??
+    return await _notes
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >()
+            ?.requestNotificationsPermission() ??
         false;
   } catch (_) {
     return false;
@@ -163,7 +188,9 @@ Future<void> notify(String title, String body, {bool urgent = false}) async {
         android: AndroidNotificationDetails(
           urgent ? 'sos' : 'family',
           urgent ? 'SOS' : 'Семья',
-          channelDescription: urgent ? 'Тревога от родных' : 'Сообщения и «рядом»',
+          channelDescription: urgent
+              ? 'Тревога от родных'
+              : 'Сообщения и «рядом»',
           importance: urgent ? Importance.max : Importance.high,
           priority: urgent ? Priority.max : Priority.high,
         ),
@@ -177,13 +204,18 @@ Future<void> notify(String title, String body, {bool urgent = false}) async {
 
 Future<void> keepAwake(bool on) async {
   try {
-    await (on ? WakelockPlus.enable() : WakelockPlus.disable()); // await — чтобы поймать и асинхронную ошибку
+    await (on
+        ? WakelockPlus.enable()
+        : WakelockPlus.disable()); // await — чтобы поймать и асинхронную ошибку
   } catch (_) {}
 }
 
 Future<bool> openExternal(String url) async {
   try {
-    return await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    return await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
   } catch (_) {
     return false;
   }

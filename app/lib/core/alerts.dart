@@ -52,7 +52,9 @@ class AlertEngine {
           if (was == false) {
             final other = a.id == myId ? b : (b.id == myId ? a : null);
             out.add((
-              title: other != null ? '${other.name} рядом с вами' : '${a.name} и ${b.name} рядом',
+              title: other != null
+                  ? '${other.name} рядом с вами'
+                  : '${a.name} и ${b.name} рядом',
               body: 'Расстояние ${fmtDist(d)}',
               urgent: false,
             ));
@@ -76,8 +78,12 @@ class AlertEngine {
         if (now == null) continue;
         if (was != null && now != was) {
           out.add((
-            title: now ? '${m.name} — «${p.name}»' : '${m.name} ушёл(а) из «${p.name}»',
-            body: now ? 'Пришёл(а) в «${p.name}»' : 'Сейчас в ${fmtDist(d)} от «${p.name}»',
+            title: now
+                ? '${m.name} — «${p.name}»'
+                : '${m.name} ушёл(а) из «${p.name}»',
+            body: now
+                ? 'Пришёл(а) в «${p.name}»'
+                : 'Сейчас в ${fmtDist(d)} от «${p.name}»',
             urgent: false,
           ));
         }
@@ -92,7 +98,11 @@ class AlertEngine {
       final ok = m.bat! >= 25 || m.chg;
       final was = _lowBat[m.id];
       if (low && was == false) {
-        out.add((title: 'У ${m.name} садится батарея', body: 'Заряд ${m.bat}% — возможно, скоро пропадёт со связи', urgent: false));
+        out.add((
+          title: 'У ${m.name} садится батарея',
+          body: 'Заряд ${m.bat}% — возможно, скоро пропадёт со связи',
+          urgent: false,
+        ));
       }
       if (low) {
         _lowBat[m.id] = true;
@@ -127,16 +137,23 @@ double? speedOf(List<TrailPt> t) {
   if (t.length < 2) return null;
   final a = t[t.length - 2], b = t.last;
   final dt = (b.ts - a.ts) / 1000;
-  if (dt <= 0 || dt > 180 || now() - b.ts > 180000) return null; // старые данные — не в пути
+  if (dt <= 0 || dt > 180 || now() - b.ts > 180000) {
+    return null; // старые данные — не в пути
+  }
   final v = dist((lat: a.lat, lng: a.lng), (lat: b.lat, lng: b.lng)) / dt;
-  return v >= 2 && v < 70 ? v : null; // от 7 км/ч (не дрожание GPS) до 250 км/ч (не ошибка)
+  return v >= 2 && v < 70
+      ? v
+      : null; // от 7 км/ч (не дрожание GPS) до 250 км/ч (не ошибка)
 }
 
 /// Сколько пройдено по пути, м
 double trailLength(List<TrailPt> t) {
   var s = 0.0;
   for (var i = 1; i < t.length; i++) {
-    s += dist((lat: t[i - 1].lat, lng: t[i - 1].lng), (lat: t[i].lat, lng: t[i].lng));
+    s += dist(
+      (lat: t[i - 1].lat, lng: t[i - 1].lng),
+      (lat: t[i].lat, lng: t[i].lng),
+    );
   }
   return s;
 }
@@ -150,7 +167,10 @@ List<TrailPt> addTrail(List<TrailPt> t, TrailPt p) {
   if (out.isNotEmpty) {
     final last = out.last;
     if (p.ts <= last.ts) return out;
-    final moved = dist((lat: last.lat, lng: last.lng), (lat: p.lat, lng: p.lng));
+    final moved = dist(
+      (lat: last.lat, lng: last.lng),
+      (lat: p.lat, lng: p.lng),
+    );
     if (moved < 20 && p.ts - last.ts < 300000) return out;
   }
   out.add(p);

@@ -72,7 +72,7 @@ class _SetupScreenState extends State<SetupScreen> {
                         // Приветствие на голубом градиенте
                         Container(
                           padding: const EdgeInsets.fromLTRB(20, 34, 20, 26),
-                          decoration: BoxDecoration(gradient: p.gradient),
+                          color: p.acc, // однотонный, без градиента
                           child: Column(
                             children: [
                               ClipRRect(

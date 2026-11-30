@@ -8,6 +8,7 @@
 // =============================================================================
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:mqtt5_client/mqtt5_client.dart';
 import 'package:typed_data/typed_data.dart' as typed;
@@ -15,6 +16,8 @@ import 'package:typed_data/typed_data.dart' as typed;
 import '../core/alerts.dart';
 import '../core/config.dart';
 import '../core/crypto.dart';
+import '../core/games.dart';
+import '../core/keyring.dart';
 import '../core/models.dart';
 import '../core/mqtt_factory.dart';
 import '../core/util.dart';
@@ -34,7 +37,11 @@ class FamilyWatcher {
     required this.code,
     required this.onAlert,
     this.onStatus,
+    this.keys,
   });
+
+  /// Мои ключи для личных чатов и групп (их общий с окном приложения «зерно» — в хранилище)
+  final Keyring? keys;
 
   /// Свежие данные о себе (имя, номер, настройки) — перечитываются при каждой отправке
   final MyInfo Function() info;
@@ -54,11 +61,14 @@ class FamilyWatcher {
   final _placeDeleted = <String, int>{};
   final _engine = AlertEngine();
   final _seenChat = <String>{};
+  final groups = <String, Group>{};
+  final _groupKeys = <String, KeyBox>{};
+  final _gameMoves = <String, List<int>>{}; // игра → ходы, которые уже видели
   int _startedAt = 0;
   bool _stopped = false;
 
-  /// Окно приложения сейчас показывает чат — уведомления о сообщениях не нужны
-  bool chatVisible = false;
+  /// Какая переписка сейчас открыта в окне приложения — о ней не уведомляем
+  String? openConv;
 
   // Моя позиция и батарея (если передаю)
   bool sharing = false;
@@ -101,11 +111,15 @@ class FamilyWatcher {
   Future<void> _dial(MqttClient c) async {
     while (!_stopped && _clients.contains(c)) {
       try {
+        c.autoReconnect = true; // включаем снова перед каждой попыткой
         await c.connect();
         if (_connected(c)) return;
       } catch (_) {}
       // после неудачной попытки — просто закрыть соединение (автопереподключение остаётся)
       try {
+        // Сначала выключаем автопереподключение: иначе библиотека попытается
+        // переподключиться через уже закрытое соединение и бросит ошибку
+        c.autoReconnect = false;
         c.disconnect();
       } catch (_) {}
       await Future.delayed(const Duration(seconds: 10));
@@ -140,7 +154,15 @@ class FamilyWatcher {
       });
     }
     if (first) {
-      for (final t in ['$base/m/+', '$base/c/+/+', '$base/p/+']) {
+      for (final t in [
+        '$base/m/+',
+        '$base/c/+/+',
+        '$base/p/+',
+        '$base/d/+/+',
+        '$base/gr/+',
+        '$base/g/+/+',
+        '$base/gm/+',
+      ]) {
         c.subscribe(t, MqttQos.atLeastOnce);
       }
     }
@@ -179,6 +201,7 @@ class FamilyWatcher {
       acc: sharing ? acc : null,
       bat: bat,
       chg: chg,
+      pk: keys?.publicKey,
     );
     members[me.id] = s;
     _pub('$base/m/${me.id}', await fc.seal(s.toJson()), 86400);
@@ -235,15 +258,39 @@ class FamilyWatcher {
     final parts = topic.substring(base.length + 1).split('/');
     final me = info();
 
-    if (parts.length == 3 && parts[0] == 'c') {
-      // Сообщение чата: уведомляем о свежих сообщениях от родных (один раз)
-      final msgId = parts[2];
-      if (_seenChat.contains(msgId) || payload.length > 12000) return;
-      final m = await fc.unseal(payload);
-      if (m == null || m['id'] != msgId || m['from'] != parts[1]) return;
+    if (parts.length == 3 && const ['c', 'd', 'g'].contains(parts[0])) {
+      final kind = parts[0], msgId = parts[2];
+      final conv = kind == 'c'
+          ? 'F'
+          : (kind == 'd' ? parts[1] : 'G${parts[1]}');
+      if (_seenChat.contains('$conv:$msgId') || payload.length > 12000) return;
+      KeyBox? box;
+      String? peer;
+      if (kind == 'c') {
+        box = fc;
+      } else if (kind == 'd') {
+        for (final id in members.keys) {
+          if (id != me.id && Keyring.dmConv(me.id, id) == conv) peer = id;
+        }
+        if (peer == null) {
+          return; // не мой личный чат (или собеседник ещё неизвестен)
+        }
+        box = await keys?.dm(peer, members[peer]?.pk);
+      } else {
+        box = _groupKeys[parts[1]];
+      }
+      if (box == null) return;
+      final m = await box.unseal(payload);
+      if (m == null || m['id'] != msgId) return;
+      if (kind == 'c' && m['from'] != parts[1]) return;
+      if (kind == 'd' && m['from'] != peer && m['from'] != me.id) return;
+      if (kind == 'g' &&
+          !(groups[parts[1]]?.members.contains(m['from']) ?? false)) {
+        return;
+      }
       final msg = m['type'] == 'del' ? null : ChatMsg.parse(m);
-      if (msg == null) return;
-      _seenChat.add(msgId);
+      if (msg == null || msg.type == 'react') return;
+      _seenChat.add('$conv:$msgId');
       if (msg.from == me.id ||
           now() - msg.ts > 10 * 60 * 1000 ||
           msg.ts < _startedAt - 60000) {
@@ -255,12 +302,17 @@ class FamilyWatcher {
           'Нужна помощь! Откройте приложение, чтобы увидеть, где он.',
           true,
         );
-      } else if (!chatVisible) {
-        onAlert(
-          msg.name,
-          msg.type == 'loc' ? 'Отправил(а) местоположение' : msg.text,
-          false,
-        );
+      } else if (openConv != conv) {
+        final title = kind == 'c'
+            ? msg.name
+            : (kind == 'd'
+                  ? '${msg.name} (лично)'
+                  : '${msg.name} · ${groups[parts[1]]?.name ?? 'группа'}');
+        onAlert(title, switch (msg.type) {
+          'loc' => 'Отправил(а) местоположение',
+          'game' => 'Приглашает сыграть',
+          _ => msg.text,
+        }, false);
       }
       return;
     }
@@ -282,6 +334,62 @@ class FamilyWatcher {
       }
       _alerts();
       _status();
+    } else if (kind == 'gr') {
+      // Группа: если я в ней — достать ключ из моего «конверта»
+      final m = await fc.unseal(payload);
+      final g = m == null || m['id'] != id ? null : Group.parse(m);
+      if (g == null || (groups[id]?.ts ?? -1) > g.ts) return;
+      groups[id] = g;
+      final mine = g.keys[me.id];
+      if (g.members.contains(me.id) &&
+          mine != null &&
+          !_groupKeys.containsKey(id)) {
+        final box = await keys?.dm(
+          mine.by,
+          mine.by == me.id ? keys?.publicKey : members[mine.by]?.pk,
+        );
+        final k = box == null ? null : await box.unseal(mine.k);
+        if (k != null && k['g'] == id && k['k'] is String) {
+          try {
+            _groupKeys[id] = KeyBox.fromBytes(base64Decode(k['k'] as String));
+          } catch (_) {}
+        }
+      }
+    } else if (kind == 'gm') {
+      // Игра: соперник сходил — «ваш ход»
+      final m = await fc.unseal(payload);
+      final g = m == null || m['id'] != id ? null : Game.parse(m);
+      if (g == null || !g.valid || (g.x != me.id && g.o != me.id)) return;
+      final seen = _gameMoves[id];
+      // Принимаем только продолжение партии: ходы задним числом не переписываются
+      if (seen != null) {
+        if (g.moves.length <= seen.length) return;
+        for (var i = 0; i < seen.length; i++) {
+          if (g.moves[i] != seen[i]) return;
+        }
+      }
+      _gameMoves[id] = [...g.moves];
+      if (seen != null) {
+        final other = members[g.x == me.id ? g.o : g.x]?.name ?? 'Соперник';
+        final r = g.result;
+        if (r.over) {
+          onAlert(
+            gameName(g.kind),
+            r.winner == null
+                ? 'Ничья с $other'
+                : (r.winner == me.id
+                      ? 'Вы победили $other!'
+                      : '$other победил(а)'),
+            false,
+          );
+        } else if (g.turn == me.id) {
+          onAlert(
+            'Ваш ход: ${gameName(g.kind)}',
+            '$other сделал(а) ход',
+            false,
+          );
+        }
+      }
     } else if (kind == 'p') {
       final m = await fc.unseal(payload);
       if (m == null || m['id'] != id || m['ts'] is! num) return;

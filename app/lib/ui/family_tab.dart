@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/alerts.dart';
 import '../core/models.dart';
 import '../core/util.dart';
+import '../services/geo.dart';
 import '../state/app_state.dart';
 import 'map_tab.dart' show batteryText, statusText;
 import 'theme.dart';
@@ -359,6 +360,10 @@ Future<void> showAddPlace(BuildContext context, AppState s) async {
   final name = TextEditingController();
   var r = 150;
   var atMe = s.myPos != null;
+  final addrQ = TextEditingController();
+  List<({String name, Pos p})> found = const [];
+  ({String name, Pos p})? picked;
+  var searching = false;
   await showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -422,35 +427,91 @@ Future<void> showAddPlace(BuildContext context, AppState s) async {
               onSelectionChanged: (v) => set(() => r = v.first),
             ),
             const SizedBox(height: 14),
-            const Text('Где', style: TextStyle(fontWeight: FontWeight.w600)),
-            RadioGroup<bool>(
-              groupValue: atMe,
-              onChanged: (v) => set(() => atMe = v ?? false),
-              child: Column(
-                children: [
-                  RadioListTile<bool>(
-                    value: true,
-                    enabled: s.myPos != null,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Там, где я сейчас'),
-                    subtitle: s.myPos == null
-                        ? const Text('Включите передачу геолокации')
-                        : null,
-                  ),
-                  const RadioListTile<bool>(
-                    value: false,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text('В центре карты'),
-                  ),
-                ],
+            const Text('Адрес', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: addrQ,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Найти адрес, например «Чуй 114»',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: searching
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : null,
               ),
+              onSubmitted: (q) async {
+                set(() => searching = true);
+                final res = await searchAddress(
+                  q,
+                  near: s.myPos ?? s.mapCenter,
+                );
+                set(() {
+                  searching = false;
+                  found = res;
+                  if (res.isEmpty) {
+                    s.toast(
+                      'Адрес не найден — уточните, например добавьте город',
+                    );
+                  }
+                });
+              },
             ),
+            for (final f in found)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  picked == f ? Icons.check_circle : Icons.place_outlined,
+                  color: picked == f ? c.pal.acc : c.pal.mute,
+                ),
+                title: Text(
+                  f.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => set(() => picked = f),
+              ),
+            const SizedBox(height: 8),
+            if (picked == null)
+              const Text('Или', style: TextStyle(fontWeight: FontWeight.w600)),
+            if (picked == null)
+              RadioGroup<bool>(
+                groupValue: atMe,
+                onChanged: (v) => set(() => atMe = v ?? false),
+                child: Column(
+                  children: [
+                    RadioListTile<bool>(
+                      value: true,
+                      enabled: s.myPos != null,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Там, где я сейчас'),
+                      subtitle: s.myPos == null
+                          ? const Text('Включите передачу геолокации')
+                          : null,
+                    ),
+                    const RadioListTile<bool>(
+                      value: false,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('В центре карты'),
+                    ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 8),
             PrimaryButton(
               label: 'Сохранить место',
               onPressed: () {
                 if (name.text.trim().isEmpty) return;
-                final at = atMe && s.myPos != null ? s.myPos! : s.mapCenter;
+                final at =
+                    picked?.p ??
+                    (atMe && s.myPos != null ? s.myPos! : s.mapCenter);
                 s.addPlace(name.text, at, r);
                 Navigator.pop(c);
                 s.toast(

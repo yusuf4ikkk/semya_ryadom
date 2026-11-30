@@ -7,14 +7,16 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../core/config.dart';
-import 'chat_tab.dart';
+import '../state/app_state.dart';
+import 'assistant_screen.dart';
+import 'chats_tab.dart';
 import 'family_tab.dart';
 import 'map_tab.dart';
 import 'profile_tab.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-const _titles = ['Карта семьи', 'Чат семьи', 'Семья', 'Профиль и настройки'];
+const _titles = ['Карта семьи', 'Чаты', 'Семья', 'Профиль и настройки'];
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -57,9 +59,12 @@ class _HomeState extends State<Home> {
         preferredSize: const Size.fromHeight(64),
         child: ClipRect(
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
             child: Container(
-              color: p.glassHi,
+              decoration: BoxDecoration(
+                color: p.glass,
+                border: Border(bottom: BorderSide(color: p.line, width: .5)),
+              ),
               child: SafeArea(
                 bottom: false,
                 child: SizedBox(
@@ -96,6 +101,18 @@ class _HomeState extends State<Home> {
                             ],
                           ),
                         ),
+                        // Помощник: «до работы», «где папа», вопросы к Claude
+                        IconButton.filledTonal(
+                          tooltip: 'Помощник',
+                          style: IconButton.styleFrom(backgroundColor: p.soft2),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AssistantScreen(),
+                            ),
+                          ),
+                          icon: Icon(Icons.auto_awesome_rounded, color: p.acc),
+                        ),
+                        const SizedBox(width: 4),
                         // Связь: зелёная точка — на связи
                         Tooltip(
                           message: s.onlineCount > 0 ? 'на связи' : 'нет связи',
@@ -150,7 +167,7 @@ class _HomeState extends State<Home> {
           // IndexedStack хранит все разделы живыми: карта не «прыгает», чат не теряет прокрутку
           IndexedStack(
             index: s.tab,
-            children: const [MapTab(), ChatTab(), FamilyTab(), ProfileTab()],
+            children: const [MapTab(), ChatsTab(), FamilyTab(), ProfileTab()],
           ),
         ],
       ),
@@ -195,15 +212,16 @@ class _Island extends StatelessWidget {
               borderRadius: BorderRadius.circular(30),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: .18),
-                  blurRadius: 40,
-                  offset: const Offset(0, 12),
+                  color: Colors.black.withValues(alpha: .14),
+                  blurRadius: 30,
+                  offset: const Offset(0, 10),
                 ),
               ],
             ),
             child: Glass(
               radius: 30,
               strong: true,
+              blur: true, // островок — настоящее стекло: под ним прокручивается содержимое
               padding: const EdgeInsets.all(6),
               child: LayoutBuilder(
                 builder: (context, c) {

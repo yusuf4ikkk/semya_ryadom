@@ -46,7 +46,9 @@ class _AppState extends State<App> {
     _toasts = widget.state.toasts.stream.listen((t) {
       messenger.currentState
         ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(t), duration: const Duration(seconds: 5)));
+        ..showSnackBar(
+          SnackBar(content: Text(t), duration: const Duration(seconds: 5)),
+        );
     });
   }
 
@@ -60,21 +62,25 @@ class _AppState extends State<App> {
   Widget build(BuildContext context) {
     return AppScope(
       state: widget.state,
-      child: Builder(builder: (context) {
-        final s = AppScope.of(context);
-        return MaterialApp(
-          title: appName,
-          debugShowCheckedModeBanner: false,
-          scaffoldMessengerKey: messenger,
-          theme: buildTheme(Brightness.light),
-          darkTheme: buildTheme(Brightness.dark),
-          themeMode: s.themeMode,
-          home: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            child: s.inFamily ? const Home(key: ValueKey('home')) : const SetupScreen(key: ValueKey('setup')),
-          ),
-        );
-      }),
+      child: Builder(
+        builder: (context) {
+          final s = AppScope.of(context);
+          return MaterialApp(
+            title: appName,
+            debugShowCheckedModeBanner: false,
+            scaffoldMessengerKey: messenger,
+            theme: buildTheme(Brightness.light),
+            darkTheme: buildTheme(Brightness.dark),
+            themeMode: s.themeMode,
+            home: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: s.inFamily
+                  ? const Home(key: ValueKey('home'))
+                  : const SetupScreen(key: ValueKey('setup')),
+            ),
+          );
+        },
+      ),
     );
   }
 }
