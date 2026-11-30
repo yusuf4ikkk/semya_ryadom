@@ -66,7 +66,8 @@ function render() {
   // Попросить адреса для всех, у кого известно место
   for (const id in lastKnown) if (members[id]) wantAddr(id, lastKnown[id]);
 
-  renderList(mine, R);
+  // Рисуем только то, что видно: список — в «Семье», карточку — на «Карте»
+  if (tab === 'family') renderList(mine, R);
   renderMarkers(active);
 
   if (active.length && !fitted) {        // первый раз — показать всех на карте
@@ -74,8 +75,9 @@ function render() {
     map.fitBounds(L.latLngBounds(active.map(m => [m.lat, m.lng])).pad(0.4), { maxZoom: 16 });
   }
 
-  checkNear(active, R);
-  renderDetail();
+  checkNear(active, R);                // «рядом» проверяем всегда — ради уведомлений
+  if (tab === 'map') renderDetail();
+  if (tab === 'chat') queueChat();     // сменились имя или фото — обновятся только затронутые сообщения
   refreshRoute();
 }
 

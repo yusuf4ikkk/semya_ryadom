@@ -22,7 +22,7 @@ async function enter(familyCode) {
   // Карта (создаётся один раз). Центр по умолчанию — Бишкек.
   if (!map) {
     map = L.map('map').setView([42.87, 74.6], 12);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, crossOrigin: true, attribution: '© OpenStreetMap' }).addTo(map);
   }
   setTimeout(() => map.invalidateSize(), 60);
 
@@ -192,6 +192,7 @@ $('leave').onclick = () => ask('Выйти из семьи? Передача о�
   watchId = null;
   clearInterval(hbTimer);
   eraseMe();
+  forgetChat();                        // переписка этой семьи больше не нужна в телефоне
   setTimeout(() => {
     clients.forEach(c => c.end());
     store.set('code', null);
@@ -208,7 +209,8 @@ watchBattery();
 
 // Service worker — для системных уведомлений
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
+  // updateViaCache: 'none' — сам sw.js всегда берётся свежим, чтобы обновления не застревали
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { swReg = r; }).catch(() => {});
 }
 
 // Открыли другую ссылку-приглашение — перейти в ту семью

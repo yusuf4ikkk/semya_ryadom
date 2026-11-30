@@ -2,29 +2,66 @@
    chat.js — семейный чат и кнопка SOS
    Каждое сообщение — отдельный зашифрованный топик <base>/c/<автор>/<id>
    с флагом retain: сервер хранит его 7 дней и отдаёт всем, кто зайдёт позже.
-   Удаление — пустое сообщение в тот же топик.
+   Удаление — зашифрованная «метка удаления» (type 'del') в тот же топик:
+   удалить сообщение может только член семьи, а не любой, кто видит сервер.
    В телефоне хранятся последние 300 сообщений, чтобы чат открывался сразу.
    Типы сообщений: 'text' — текст, 'loc' — моё местоположение, 'sos' — тревога.
    ========================================================================== */
 
 
+let chatDeleted = new Map();   // id удалённого сообщения → когда удалено (чтобы не «воскресало»)
+let chatNodes = new Map();     // ключ → { el, sig } — готовые элементы ленты (перерисовываем только изменённые)
+let chatQueued = false;        // перерисовка чата уже запланирована
+let saveTimer = null;          // отложенная запись в хранилище
+let mapPingTimer = null;       // таймер временной метки на карте
+let chatOpenedAt = 0;          // когда открыли чат: анимируем только сообщения, пришедшие после
+let chatSeen = new Map();      // id → последняя полученная посылка (отсекаем дубли со второго сервера)
+
+
 /* ---------- Хранение в телефоне ---------- */
 
 const chatKey = () => 'chat_' + base.slice(-16);
+const tooOld = ts => Date.now() - ts > CHAT_TTL * 1000;
 
 function loadChat() {
   chat = new Map();
+  chatNodes = new Map();
+  chatSeen = new Map();
   try {
-    for (const m of JSON.parse(store.get(chatKey()) || '[]')) if (validMsg(m)) chat.set(m.id, m);
+    for (const m of JSON.parse(store.get(chatKey()) || '[]')) if (validMsg(m) && !tooOld(m.ts)) chat.set(m.id, m);
   } catch (e) {}
-  chatRead = +store.get(chatKey() + '_read') || 0;
+  try {
+    chatDeleted = new Map(Object.entries(JSON.parse(store.get(chatKey() + '_del') || '{}')).filter(([, ts]) => !tooOld(ts)));
+  } catch (e) { chatDeleted = new Map(); }
+
+  // Первый вход в эту семью: старая переписка не считается непрочитанной
+  const read = store.get(chatKey() + '_read');
+  chatRead = read == null ? Date.now() : +read || 0;
+  if (read == null) store.set(chatKey() + '_read', String(chatRead));
 }
 
-function saveChat() {
-  const all = [...chat.values()].sort((a, b) => a.ts - b.ts);
+// Записать сразу (например, перед выходом)
+function saveChatNow() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  if (!base) return;
+  const all = [...chat.values()].filter(m => !tooOld(m.ts)).sort((a, b) => a.ts - b.ts);
   const keep = all.slice(-CHAT_KEEP);
-  if (keep.length < all.length) chat = new Map(keep.map(m => [m.id, m]));
+  if (keep.length < chat.size) chat = new Map(keep.map(m => [m.id, m]));
   store.set(chatKey(), JSON.stringify(keep));
+  store.set(chatKey() + '_del', JSON.stringify(Object.fromEntries(chatDeleted)));
+}
+
+// Записать с задержкой: при подключении приходят сотни сообщений — пишем один раз, а не сотни
+function saveChat() {
+  if (!saveTimer) saveTimer = setTimeout(saveChatNow, 400);
+}
+
+// Стереть переписку этой семьи из телефона (при выходе из семьи)
+function forgetChat() {
+  for (const k of ['', '_del', '_read']) store.set(chatKey() + k, null);
+  chat = new Map();
+  chatDeleted = new Map();
 }
 
 // Проверка сообщения: всё, что пришло из сети, — недоверенные данные
@@ -45,6 +82,9 @@ function cleanMsg(m) {
   return out;
 }
 
+const topicOf = (from, id) => base + '/c/' + from + '/' + id;
+const PUB = { qos: 1, retain: true, properties: { messageExpiryInterval: CHAT_TTL } };
+
 
 /* ---------- Отправка ---------- */
 
@@ -61,31 +101,46 @@ async function sendChat(type, text, pos) {
   await flushChat();
 }
 
-// Отправить всё, что ещё не ушло (например, писали без связи)
+// Отправить всё, что ещё не ушло (писали без связи), и повторить свои метки удаления
 async function flushChat(targets = clients) {
   const live = targets.filter(c => c.connected);
   if (!live.length || !key) return;
-  for (const m of chat.values()) {
+  const familyBase = base;
+  let changed = false;
+
+  for (const m of [...chat.values()]) {
     if (!m.pending || m.from !== me.id) continue;
     const { pending, ...clean } = m;
     const payload = await seal(clean);
-    for (const c of live) {
-      c.publish(base + '/c/' + me.id + '/' + m.id, payload, { qos: 1, retain: true, properties: { messageExpiryInterval: CHAT_TTL } });
-    }
+    if (familyBase !== base) return;
+    for (const c of live) c.publish(topicOf(me.id, m.id), payload, PUB);
     delete m.pending;
+    changed = true;
   }
-  saveChat();
-  renderChat();
+
+  // Сервер мог быть недоступен, когда мы удаляли, — повторяем метки удаления своих сообщений
+  for (const [id, ts] of chatDeleted) {
+    if (!id.startsWith(me.id + ':')) continue;
+    const msgId = id.slice(me.id.length + 1);
+    const payload = await seal({ id: msgId, from: me.id, ts, type: 'del', text: '' });
+    if (familyBase !== base) return;
+    for (const c of live) c.publish(topicOf(me.id, msgId), payload, PUB);
+  }
+
+  if (changed) { saveChat(); queueChat(); }
 }
 
 // Удалить своё сообщение у всех
-function deleteMsg(id) {
+async function deleteMsg(id) {
   const m = chat.get(id);
   if (!m || m.from !== me.id) return;
   chat.delete(id);
-  saveChat();
-  for (const c of clients) if (c.connected) c.publish(base + '/c/' + me.id + '/' + id, '', { qos: 1, retain: true });
+  chatDeleted.set(me.id + ':' + id, Date.now());
+  saveChatNow();
   renderChat();
+  if (m.pending) return;   // не успело уйти — на сервере его и нет
+  const payload = await seal({ id, from: me.id, ts: Date.now(), type: 'del', text: '' });
+  for (const c of clients) if (c.connected) c.publish(topicOf(me.id, id), payload, PUB);
 }
 
 // Отправить своё местоположение
@@ -119,22 +174,38 @@ async function onChat(topic, payload) {
   const msgId = parts.pop(), sender = parts.pop();
   const familyBase = base;
 
-  if (!payload || !payload.length) {                // сообщение удалили
-    if (chat.delete(msgId)) { saveChat(); renderChat(); }
+  // Пустое сообщение может прислать кто угодно, кто видит сервер, — не доверяем ему
+  if (!payload || !payload.length || payload.length > 12000) return;
+
+  const delKey = sender + ':' + msgId;
+  if (chatDeleted.has(delKey)) return;                    // уже удалено — не «воскрешаем»
+
+  // Та же самая посылка со второго сервера — не расшифровываем повторно.
+  // (Сравниваем данные, а не id: метка удаления приходит с тем же id, что и сообщение.)
+  const raw = dec.decode(payload);
+  if (chatSeen.get(msgId) === raw) return;
+  chatSeen.set(msgId, raw);
+
+  const m = await unseal(raw);
+  if (familyBase !== base || !m || m.id !== msgId || m.from !== sender) return;
+
+  // Метка удаления (зашифрована кодом семьи — значит, от члена семьи)
+  if (m.type === 'del' && typeof m.ts === 'number') {
+    chatDeleted.set(delKey, m.ts);
+    if (chat.delete(msgId)) queueChat();
+    saveChat();
     return;
   }
-  if (payload.length > 12000 || chat.has(msgId)) return;   // слишком большое или уже есть (второй сервер)
 
-  const m = await unseal(dec.decode(payload));
-  if (familyBase !== base || !validMsg(m) || m.id !== msgId || m.from !== sender || chat.has(msgId)) return;
+  if (!validMsg(m) || tooOld(m.ts) || chat.has(msgId) || chatDeleted.has(delKey)) return;
 
   const msg = cleanMsg(m);
   chat.set(msgId, msg);
   saveChat();
 
   // Свежее сообщение от родных — уведомить
-  if (msg.from !== me.id && Date.now() - msg.ts < 10 * 60 * 1000) onIncoming(msg);
-  renderChat();
+  if (msg.from !== me.id && Date.now() - msg.ts < 10 * 60 * 1000 && msg.ts > chatRead) onIncoming(msg);
+  queueChat();
 }
 
 function onIncoming(m) {
@@ -159,18 +230,26 @@ function sosBanner(m) {
 
 /* ---------- Непрочитанные ---------- */
 
-const unread = () => [...chat.values()].filter(m => m.from !== me.id && m.ts > chatRead).length;
+function unread() {
+  let n = 0;
+  for (const m of chat.values()) if (m.from !== me.id && m.ts > chatRead) n++;
+  return n;
+}
 
+let lastBadge = -1;
 function updateBadge() {
   const n = unread();
+  if (n === lastBadge) return;           // ничего не изменилось — не трогаем страницу
+  lastBadge = n;
   $('chatBadge').hidden = !n;
   $('chatBadge').textContent = n > 99 ? '99+' : n;
   try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {}
 }
 
 function markRead() {
-  if (tab !== 'chat' || document.hidden || !chat.size) return;
-  const last = Math.max(...[...chat.values()].map(m => m.ts));
+  if (tab !== 'chat' || document.hidden) return;
+  let last = chatRead;
+  for (const m of chat.values()) if (m.ts > last) last = m.ts;
   if (last > chatRead) {
     chatRead = last;
     store.set(chatKey() + '_read', String(chatRead));
@@ -181,38 +260,77 @@ function markRead() {
 
 /* ---------- Показ ---------- */
 
+// Перерисовать чат в ближайшем кадре (сотни сообщений при подключении — одна перерисовка)
+function queueChat() {
+  if (chatQueued) return;
+  chatQueued = true;
+  requestAnimationFrame(() => { chatQueued = false; renderChat(); });
+}
+
+// Лента сообщений. Элементы не пересоздаются, если сообщение не изменилось:
+// нет мерцания, не повторяется анимация, быстро даже на 300 сообщениях.
 function renderChat(forceScroll) {
   if (!code) return;
   updateBadge();
   if (tab !== 'chat') return;
 
-  const nearBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 160;
   const box = $('msgs');
+  const nearBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 160;
   const all = [...chat.values()].sort((a, b) => a.ts - b.ts);
-  box.replaceChildren();
+  const wanted = [];
+  const keys = new Set();
+
+  const take = (k, sig, build) => {
+    let n = chatNodes.get(k);
+    if (!n || n.sig !== sig) {
+      n = { el: build(), sig };
+      chatNodes.set(k, n);
+    }
+    keys.add(k);
+    wanted.push(n.el);
+  };
 
   if (!all.length) {
-    box.append(el('div', 'empty', null, icon('chat'), el('b', '', 'Здесь пока тихо'),
+    take('empty', '', () => el('div', 'empty', null, icon('chat'), el('b', '', 'Здесь пока тихо'),
       el('span', '', 'Напишите семье первое сообщение или нажмите быструю фразу ниже.')));
   }
 
   let lastDay = '';
   all.forEach((m, i) => {
     const day = dayLabel(m.ts);
-    if (day !== lastDay) { box.append(el('div', 'sep', null, el('span', '', day))); lastDay = day; }
-
+    if (day !== lastDay) {
+      take('d:' + day, day, () => el('div', 'sep', null, el('span', '', day)));
+      lastDay = day;
+    }
     const prev = all[i - 1], next = all[i + 1];
     const first = !prev || prev.from !== m.from || dayLabel(prev.ts) !== day;   // первое в серии
     const last = !next || next.from !== m.from || dayLabel(next.ts) !== day;     // последнее в серии
-    box.append(msgEl(m, first, last));
+    const who = (members[m.from] && members[m.from].name) || m.name;
+    const sig = [first, last, !!m.pending, who, avatarOf(m.from).length].join('|');
+    take(m.id, sig, () => {
+      const e = msgEl(m, first, last, who);
+      if (m.ts > chatOpenedAt) e.classList.add('anim');   // анимируем только новые
+      return e;
+    });
   });
 
-  if (forceScroll || nearBottom) requestAnimationFrame(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: forceScroll ? 'auto' : 'smooth' }));
+  // Сверяем ленту с нужным списком: вставляем новые, убираем лишние, остальное не трогаем
+  let cur = box.firstChild;
+  for (const e of wanted) {
+    if (cur === e) { cur = cur.nextSibling; continue; }
+    box.insertBefore(e, cur);
+  }
+  while (cur) { const nx = cur.nextSibling; cur.remove(); cur = nx; }
+  for (const k of chatNodes.keys()) if (!keys.has(k)) chatNodes.delete(k);
+
+  if (forceScroll || nearBottom) {
+    requestAnimationFrame(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: forceScroll ? 'auto' : 'smooth' }));
+  }
   markRead();
 }
 
 // Одно сообщение
-function msgEl(m, first, last) {
+function msgEl(m, first, last, who) {
   const mine = m.from === me.id;
   const row = el('div', 'msg' + (mine ? ' mine' : '') + (m.type === 'sos' ? ' sos' : ''));
   row.dataset.id = m.id;
@@ -231,9 +349,9 @@ function msgEl(m, first, last) {
 
   const bub = el('div', 'bub' + (last ? ' tail' : ''));
   if (!mine && first) {
-    const who = el('div', 'who', (members[m.from] && members[m.from].name) || m.name);
-    who.style.color = nameColor(m.from);
-    bub.append(who);
+    const w = el('div', 'who', who);
+    w.style.color = nameColor(m.from);
+    bub.append(w);
   }
 
   // Время и галочка доставки — справа внизу
@@ -262,17 +380,17 @@ function msgEl(m, first, last) {
 
 const fmtCoords = p => p.lat.toFixed(5) + ', ' + p.lng.toFixed(5);
 
-// Показать место из сообщения на карте: временная пульсирующая метка
+// Показать место из сообщения на карте: временная пульсирующая метка на минуту
 function showOnMap(m) {
   showTab('map');
   if (!map) return;
   if (tempMarker) map.removeLayer(tempMarker);
+  clearTimeout(mapPingTimer);
   const dot = el('div', 'ping' + (m.type === 'sos' ? '' : ' loc'));
   tempMarker = L.marker([m.lat, m.lng], { icon: L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: dot }), zIndexOffset: 2000 }).addTo(map);
-  const tip = el('span', '', (m.type === 'sos' ? 'SOS: ' : '') + m.name + ' · ' + hhmm(m.ts));
-  tempMarker.bindTooltip(tip, { permanent: true, direction: 'top', offset: [0, -12] });
+  tempMarker.bindTooltip(el('span', '', (m.type === 'sos' ? 'SOS: ' : '') + m.name + ' · ' + hhmm(m.ts)), { permanent: true, direction: 'top', offset: [0, -12] });
   map.setView([m.lat, m.lng], 16);
-  setTimeout(() => { if (tempMarker) { map.removeLayer(tempMarker); tempMarker = null; } }, 60000);
+  mapPingTimer = setTimeout(() => { if (tempMarker) { map.removeLayer(tempMarker); tempMarker = null; } }, 60000);
 }
 
 
@@ -322,21 +440,52 @@ $('msgs').onclick = e => {
   if (av && members[av.dataset.member]) openMember(av.dataset.member);
 };
 
-// Удалить своё сообщение: долгое нажатие или правая кнопка мыши
+
+/* ---------- Удаление своего сообщения: долгое нажатие или правая кнопка мыши ---------- */
+
+let press = null;   // { timer, x, y }
+
 function askDelete(row) {
   const m = row && chat.get(row.dataset.id);
-  if (!m || m.from !== me.id) return;
+  if (!m || m.from !== me.id || !$('dialog').hidden) return;   // окно уже открыто — второй раз не показываем
+  try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
   ask('Удалить это сообщение у всех?', 'Удалить', () => deleteMsg(m.id));
 }
+function cancelPress() { if (press) { clearTimeout(press.timer); press = null; } }
+
 $('msgs').oncontextmenu = e => {
   const row = e.target.closest('.msg.mine');
-  if (row) { e.preventDefault(); askDelete(row); }
+  if (!row) return;
+  e.preventDefault();
+  cancelPress();
+  askDelete(row);
 };
-let pressTimer = null;
 $('msgs').addEventListener('pointerdown', e => {
   const row = e.target.closest('.msg.mine');
   if (!row || e.pointerType === 'mouse') return;
-  pressTimer = setTimeout(() => askDelete(row), 600);
+  cancelPress();
+  press = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { press = null; askDelete(row); }, 550) };
 });
-['pointerup', 'pointercancel', 'pointermove'].forEach(ev =>
-  $('msgs').addEventListener(ev, () => clearTimeout(pressTimer)));
+$('msgs').addEventListener('pointermove', e => {
+  // Отменяем, только если палец заметно сдвинулся (прокрутка), а не от дрожания
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) cancelPress();
+});
+['pointerup', 'pointercancel'].forEach(ev => $('msgs').addEventListener(ev, cancelPress));
+addEventListener('scroll', cancelPress, { passive: true });
+
+
+/* ---------- Клавиатура на телефоне ---------- */
+
+// Пока пишем — прячем нижнюю панель, а поле ввода держим прямо над клавиатурой
+// (iPhone не сжимает страницу под клавиатуру, поэтому высоту клавиатуры считаем сами)
+function keyboardUI() {
+  const vv = window.visualViewport;
+  const kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+  document.documentElement.style.setProperty('--kb', Math.round(kb) + 'px');
+}
+$('msgInput').addEventListener('focus', () => { document.body.classList.add('typing'); keyboardUI(); });
+$('msgInput').addEventListener('blur', () => { document.body.classList.remove('typing'); keyboardUI(); });
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', keyboardUI);
+  visualViewport.addEventListener('scroll', keyboardUI);
+}

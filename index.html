@@ -25,9 +25,15 @@
     })();
   </script>
 
+  <!-- Заранее открыть соединения с серверами библиотек, шрифта и карты — страница грузится быстрее -->
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://a.tile.openstreetmap.org">
+
   <!-- Карта Leaflet и шрифт Onest -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" crossorigin>
 
   <!-- Наши стили -->
   <link rel="stylesheet" href="css/style.css">
@@ -303,8 +309,8 @@
 
 
 <!-- Библиотеки: карта и связь (MQTT) -->
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" crossorigin></script>
 
 <!-- Код приложения. Порядок важен: сначала настройки и помощники, в конце — запуск. -->
 <script src="js/config.js"></script>    <!-- настройки, состояние приложения -->

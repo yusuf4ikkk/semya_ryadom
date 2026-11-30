@@ -20,6 +20,7 @@
   --glass-hi:    rgba(255, 255, 255, .78);   /* шапка, панель, окна */
   --glass-line:  rgba(255, 255, 255, .75);   /* светлая кромка стекла */
   --field:       rgba(110, 130, 155, .12);   /* поля и строки внутри карточек */
+  --bubble:      rgba(255, 255, 255, .92);   /* пузырь сообщения — без размытия, так быстрее */
   --blur:        blur(22px) saturate(180%);
 
   /* цвета Telegram */
@@ -59,6 +60,7 @@
   --glass-hi:    rgba(23, 33, 43, .78);
   --glass-line:  rgba(255, 255, 255, .08);
   --field:       rgba(255, 255, 255, .06);
+  --bubble:      rgba(30, 42, 56, .94);
 
   --acc:     #6ab3f3;
   --grad:    linear-gradient(135deg, #4fb4f5 0%, #3a8fd9 50%, #2b6cb3 100%);
@@ -91,12 +93,14 @@ body {
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
-/* Цветные размытые пятна под стеклом — медленно «дышат» */
-.backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg); }
-.backdrop i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; animation: drift 24s ease-in-out infinite alternate; }
-.backdrop i:nth-child(1) { width: 60vmax; height: 60vmax; left: -20vmax; top: -18vmax; background: var(--blob1); }
-.backdrop i:nth-child(2) { width: 50vmax; height: 50vmax; right: -18vmax; top: 20vh; background: var(--blob2); animation-duration: 30s; }
-.backdrop i:nth-child(3) { width: 55vmax; height: 55vmax; left: 10vw; bottom: -30vmax; background: var(--blob3); animation-duration: 36s; }
+/* Цветные пятна под стеклом — медленно «дышат».
+   Мягкие края — радиальным градиентом, а не фильтром blur: это в разы дешевле для телефона.
+   Двигается только transform — браузер делает это на видеокарте, без перерисовки. */
+.backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg); contain: strict; }
+.backdrop i { position: absolute; border-radius: 50%; opacity: .6; will-change: transform; animation: drift 24s ease-in-out infinite alternate; }
+.backdrop i:nth-child(1) { width: 80vmax; height: 80vmax; left: -30vmax; top: -28vmax; background: radial-gradient(closest-side, var(--blob1), transparent); }
+.backdrop i:nth-child(2) { width: 70vmax; height: 70vmax; right: -28vmax; top: 10vh; background: radial-gradient(closest-side, var(--blob2), transparent); animation-duration: 30s; }
+.backdrop i:nth-child(3) { width: 75vmax; height: 75vmax; left: 0; bottom: -40vmax; background: radial-gradient(closest-side, var(--blob3), transparent); animation-duration: 36s; }
 @keyframes drift { to { transform: translate(6vmax, 4vmax) scale(1.08); } }
 
 main {
@@ -120,7 +124,7 @@ main > * { min-width: 0; }
 
 
 /* ---------- 4. Стекло ---------- */
-.card, .top, .tabbar, .dialog, .composer, .chat-note, .sep span, .bub {
+.card, .top, .tabbar, .dialog, .composer {
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
 }
@@ -247,8 +251,10 @@ label.ck input { width: 22px; min-height: 22px; flex: none; accent-color: var(--
 
 /* ---------- 9. Разделы ---------- */
 #app { margin-top: 6px; }
-.view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; animation: viewIn .35s cubic-bezier(.3, .7, .4, 1); }
-@keyframes viewIn { from { opacity: 0; transform: translateY(10px); } }
+/* Появление раздела — только прозрачностью: сдвиг (transform) сломал бы закреплённое
+   поле ввода чата — оно бы «прыгало» вместе с разделом */
+.view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; animation: viewIn .3s ease-out; }
+@keyframes viewIn { from { opacity: 0; } }
 
 
 /* ---------- 10. Нижняя панель-островок (как в Telegram) ---------- */
@@ -433,14 +439,14 @@ button.x { position: absolute; top: 12px; right: 12px; width: 38px; min-height: 
 .chat-note {
   justify-self: center; display: flex; align-items: center; gap: 6px;
   font-size: 12.5px; color: var(--mute); text-align: center;
-  background: var(--glass); border: 1px solid var(--glass-line); border-radius: 999px; padding: 6px 12px;
+  background: var(--bubble); border: 1px solid var(--glass-line); border-radius: 999px; padding: 6px 12px;
 }
 .chat-note .ic { width: 14px; height: 14px; }
 .msgs { display: grid; gap: 3px; }
 
 /* Разделитель дня */
 .sep { text-align: center; margin: 10px 0 4px; }
-.sep span { display: inline-block; font-size: 12.5px; font-weight: 600; color: var(--ink); background: var(--glass); border: 1px solid var(--glass-line); border-radius: 999px; padding: 4px 12px; }
+.sep span { display: inline-block; font-size: 12.5px; font-weight: 600; color: var(--ink); background: var(--bubble); border: 1px solid var(--glass-line); border-radius: 999px; padding: 4px 12px; }
 
 /* Пустой чат */
 .empty { text-align: center; padding: 40px 20px; color: var(--mute); }
@@ -448,16 +454,18 @@ button.x { position: absolute; top: 12px; right: 12px; width: 38px; min-height: 
 .empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; }
 
 /* Сообщение */
-.msg { display: flex; align-items: flex-end; gap: 8px; animation: msgIn .3s cubic-bezier(.3, .7, .4, 1.2); }
+.msg { display: flex; align-items: flex-end; gap: 8px; }
+.msg.anim { animation: msgIn .3s cubic-bezier(.3, .7, .4, 1.2); }   /* только новые сообщения */
 @keyframes msgIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 .msg.mine { justify-content: flex-end; }
 .msg .spacer { width: 34px; flex: none; }
 .msg .av.sm { cursor: pointer; }
 .bub {
   max-width: min(78%, 460px); padding: 7px 12px 6px; border-radius: 18px;
-  background: var(--glass-hi); border: 1px solid var(--glass-line); box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+  background: var(--bubble); border: 1px solid var(--glass-line); box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
   user-select: text; -webkit-user-select: text;
 }
+.msg.mine .bub { -webkit-touch-callout: none; }   /* долгое нажатие — удаление, а не системное меню */
 .msg:not(.mine) .bub.tail { border-bottom-left-radius: 6px; }
 .msg.mine .bub { background: var(--grad); color: #fff; border-color: transparent; }
 .msg.mine .bub.tail { border-bottom-right-radius: 6px; }
@@ -501,6 +509,11 @@ button.x { position: absolute; top: 12px; right: 12px; width: 38px; min-height: 
 .crow button.round { width: 42px; min-height: 42px; }
 .crow button.send { background: var(--grad); color: #fff; box-shadow: var(--sh-acc); }
 .crow button.sos { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+/* Пока пишем: нижняя панель прячется, поле ввода — прямо над клавиатурой */
+body.typing .tabbar { display: none; }
+body.typing .composer { bottom: calc(var(--kb, 0px) + 8px + env(safe-area-inset-bottom)); }
+body.typing #view-chat { padding-bottom: 90px; }
 
 
 /* ---------- 16. Раздел «Профиль» ---------- */

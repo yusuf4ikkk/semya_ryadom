@@ -23,9 +23,9 @@ function showTab(name) {
   $('subTitle').textContent = TAB_TITLES[name];
 
   if (name === 'map' && map) setTimeout(() => map.invalidateSize(), 40);   // карта была скрыта — пересчитать размер
-  if (name === 'chat') renderChat(true);
+  if (name === 'chat') { if (changed) chatOpenedAt = Date.now(); renderChat(true); }
   else if (changed) scrollTo({ top: 0 });
-  if (name === 'family') render();
+  if (name === 'family' || name === 'map') render();   // эти разделы рисуются, только когда видны
 }
 
 // Нажатие на вкладку
