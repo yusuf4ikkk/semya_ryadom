@@ -59,27 +59,29 @@ async function onMessage(topic, payload) {
 
   if (kind === 'a') return onAvatar(id, payload, familyBase);
 
-  // Пустое сообщение — участник вышел из семьи
-  if (!payload || !payload.length) {
-    if (id !== me.id) {
-      delete members[id];
-      delete lastKnown[id];
-      delete avatars[id];
-      delete addr[id];
-      queueRender();
-    }
-    return;
-  }
+  // Пустое сообщение может прислать кто угодно, кто видит сервер, — не доверяем ему.
+  // Выход из семьи — зашифрованная отметка { left: true }.
+  if (!payload || !payload.length) return;
 
   const m = await unseal(dec.decode(payload));
   if (familyBase !== base || !m || m.id !== id || typeof m.ts !== 'number') return;
   if (id === me.id) return;                              // своё состояние знаем сами
+  if (members[id] && members[id].ts > m.ts) return;      // пришло старое — пропускаем
+
+  if (m.left === true) {                                 // участник вышел из семьи
+    delete members[id];
+    delete lastKnown[id];
+    delete avatars[id];
+    delete addr[id];
+    if (selected === id) { selected = null; clearRoute(); }
+    queueRender();
+    return;
+  }
 
   m.name = String(m.name || 'Без имени').slice(0, 24);
   m.phone = digits(m.phone);
   m.bat = Number.isFinite(m.bat) && m.bat >= 0 && m.bat <= 100 ? Math.round(m.bat) : null;
   m.chg = m.chg === true;
-  if (members[id] && members[id].ts > m.ts) return;      // пришло старое — пропускаем
 
   setMember(m);
   queueRender();
@@ -88,11 +90,8 @@ async function onMessage(topic, payload) {
 async function onAvatar(id, payload, familyBase) {
   if (id === me.id) return;
 
-  if (!payload || !payload.length) {                     // фото удалено
-    if (avatars[id]) { delete avatars[id]; queueRender(); }
-    return;
-  }
-  if (payload.length > AVA_MAX * 1.5) return;            // слишком большое — не наше
+  // Пустое сообщение — не доверяем (удаление фото — зашифрованное { img: '' })
+  if (!payload || !payload.length || payload.length > AVA_MAX * 1.5) return;
 
   const a = await unseal(dec.decode(payload));
   if (familyBase !== base || !a || a.id !== id || typeof a.ts !== 'number') return;
@@ -155,11 +154,14 @@ function announce() {
   publish(myState());
 }
 
-// Выйти из семьи: стереть свои записи на серверах
-function eraseMe() {
+// Выйти из семьи: заменить свои записи на серверах зашифрованными отметками «вышел» и «без фото»
+async function eraseMe() {
+  const now = Date.now();
+  const left = await seal({ id: me.id, name: me.name, ts: now, sharing: false, left: true });
+  const noPhoto = await seal({ id: me.id, img: '', ts: now });
   for (const c of clients) {
     if (!c.connected) continue;
-    c.publish(base + '/m/' + me.id, '', { qos: 1, retain: true });
-    c.publish(base + '/a/' + me.id, '', { qos: 1, retain: true });
+    c.publish(base + '/m/' + me.id, left, { qos: 1, retain: true, properties: { messageExpiryInterval: 86400 } });
+    c.publish(base + '/a/' + me.id, noPhoto, { qos: 1, retain: true, properties: { messageExpiryInterval: 86400 } });
   }
 }

@@ -21,10 +21,10 @@ async function enter(familyCode) {
 
   // Карта (создаётся один раз). Центр по умолчанию — Бишкек.
   if (!map) {
-    map = L.map('map').setView([42.87, 74.6], 12);
+    map = L.map('map').setView(mapView.center, mapView.zoom);
+    watchMapSize();
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, crossOrigin: true, attribution: '© OpenStreetMap' }).addTo(map);
   }
-  setTimeout(() => map.invalidateSize(), 60);
 
   // Сбросить всё, что относилось к прошлой семье
   for (const id in markers) { map.removeLayer(markers[id]); delete markers[id]; }
@@ -182,16 +182,17 @@ $('copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText(url);
     $('copy').lastChild.textContent = 'Ссылка скопирована';
+    setTimeout(() => { $('copy').lastChild.textContent = 'Пригласить родных'; }, 2000);
   } catch (e) {
     toast(url);
   }
 };
 
-$('leave').onclick = () => ask('Выйти из семьи? Передача остановится, а ваша запись и фото будут удалены.', 'Выйти', () => {
+$('leave').onclick = () => ask('Выйти из семьи? Передача остановится, а ваша запись и фото будут удалены.', 'Выйти', async () => {
   if (watchId != null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
   clearInterval(hbTimer);
-  eraseMe();
+  await eraseMe();
   forgetChat();                        // переписка этой семьи больше не нужна в телефоне
   setTimeout(() => {
     clients.forEach(c => c.end());
@@ -199,6 +200,14 @@ $('leave').onclick = () => ask('Выйти из семьи? Передача о�
     store.set('sharing', '0');
     location.href = location.pathname;
   }, 700);
+});
+
+
+// Esc — закрыть всплывающее окно или подсказку
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('installSheet').hidden) $('installSheet').hidden = true;
+  else if (!$('dialog').hidden) $('dialogNo').click();
 });
 
 

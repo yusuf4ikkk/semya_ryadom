@@ -16,9 +16,12 @@ function startSharing() {
       if (moved || Date.now() - lastPubAt > 15000) announce();
     },
     e => {
-      $('shareNote').textContent = e.code === 1
-        ? 'Доступ к геолокации запрещён. Разрешите его в настройках браузера для этого сайта.'
-        : 'Не удаётся определить место: ' + e.message;
+      if (e.code === 1) {             // доступ запрещён — передача на самом деле не идёт
+        stopSharing();
+        toast('Доступ к геолокации запрещён. Разрешите его в настройках браузера для этого сайта и нажмите «Включить» ещё раз.');
+      } else {
+        $('shareNote').textContent = 'Не удаётся определить место — ищем сигнал GPS…';
+      }
     },
     { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 },
   );

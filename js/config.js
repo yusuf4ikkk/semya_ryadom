@@ -107,6 +107,7 @@ let wake = null;        // блокировка гашения экрана
 let map = null;
 let markers = {};       // id → маркер на карте
 let fitted = false;     // карта уже подогнана под всех участников
+let mapView = { center: [42.87, 74.6], zoom: 12 };   // где карта стояла, когда её было видно (центр — Бишкек)
 
 // Уведомления «рядом»
 let nearState = {};     // «idA|idB» → 'near' | 'far'

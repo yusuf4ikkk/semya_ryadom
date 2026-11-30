@@ -22,7 +22,7 @@ function showTab(name) {
   $('tabbar').style.setProperty('--i', TABS.indexOf(name));   // «капля» переезжает под вкладку
   $('subTitle').textContent = TAB_TITLES[name];
 
-  if (name === 'map' && map) setTimeout(() => map.invalidateSize(), 40);   // карта была скрыта — пересчитать размер
+  if (name === 'map') mapShown();      // карта была скрыта — пересчитать размер и вернуть на место
   if (name === 'chat') { if (changed) chatOpenedAt = Date.now(); renderChat(true); }
   else if (changed) scrollTo({ top: 0 });
   if (name === 'family' || name === 'map') render();   // эти разделы рисуются, только когда видны

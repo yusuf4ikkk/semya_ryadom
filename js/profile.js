@@ -24,7 +24,7 @@ function avatarEl(m, big) {
     img.alt = '';
     av.append(img);
   } else {
-    av.textContent = (m.name[0] || '?').toUpperCase();
+    av.textContent = ([...m.name][0] || '?').toUpperCase();   // [...] — целый символ, даже если это смайлик
   }
   return av;
 }

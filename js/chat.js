@@ -264,7 +264,7 @@ function markRead() {
 function queueChat() {
   if (chatQueued) return;
   chatQueued = true;
-  requestAnimationFrame(() => { chatQueued = false; renderChat(); });
+  nextFrame(() => { chatQueued = false; renderChat(); });   // в фоне — сразу: счётчик на иконке обновится
 }
 
 // Лента сообщений. Элементы не пересоздаются, если сообщение не изменилось:

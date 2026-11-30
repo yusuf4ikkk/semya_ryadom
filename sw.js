@@ -9,7 +9,7 @@
    Адреса, координаты маршрута и связь с семьёй не кэшируются.
    ========================================================================== */
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const APP = 'orunbekovy-app-' + VERSION;
 const LIBS = 'orunbekovy-libs-v1';
 const TILES = 'orunbekovy-tiles-v1';
@@ -17,7 +17,7 @@ const TILES_MAX = 400;
 
 // Файлы приложения — скачиваем при установке
 const SHELL = [
-  './', 'index.html', 'manifest.json', 'icon.svg', 'css/style.css',
+  './', 'manifest.json', 'icon.svg', 'css/style.css',
   'js/config.js', 'js/utils.js', 'js/theme.js', 'js/crypto.js', 'js/network.js', 'js/location.js',
   'js/profile.js', 'js/address.js', 'js/route.js', 'js/chat.js', 'js/ui.js', 'js/tabs.js',
   'js/install.js', 'js/main.js',
@@ -67,7 +67,7 @@ async function networkFirst(req) {
     if (res.status === 200) cache.put(req, res.clone()).catch(() => {});   // частичные ответы (206) не кэшируем
     return res;
   } catch (e) {
-    const hit = await cache.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' && await cache.match('index.html'));
+    const hit = await cache.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' && await cache.match('./'));
     if (hit) return hit;
     return fetch(req);   // ждём сеть, если в кэше ничего нет
   }

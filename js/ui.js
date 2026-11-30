@@ -48,11 +48,18 @@ function matches(m, q) {
 
 /* ---------- Перерисовка ---------- */
 
-// Перерисовать не чаще одного раза за кадр
+// Выполнить в ближайшем кадре. Страховка: если кадр не пришёл за 100 мс (приложение свёрнуто,
+// энергосбережение, системная шторка) — выполняем по таймеру, иначе уведомления и счётчик запаздывали бы.
+function nextFrame(fn) {
+  let done = false;
+  const run = () => { if (!done) { done = true; fn(); } };
+  if (!document.hidden) requestAnimationFrame(run);
+  setTimeout(run, document.hidden ? 0 : 100);
+}
 function queueRender() {
   if (renderQueued) return;
   renderQueued = true;
-  requestAnimationFrame(() => { renderQueued = false; render(); });
+  nextFrame(() => { renderQueued = false; render(); });
 }
 
 // Главная перерисовка: список, карта, «рядом», карточка, маршрут
@@ -70,9 +77,9 @@ function render() {
   if (tab === 'family') renderList(mine, R);
   renderMarkers(active);
 
-  if (active.length && !fitted) {        // первый раз — показать всех на карте
+  if (active.length && !fitted && mapVisible()) {   // первый раз — показать всех на карте (только видимую!)
     fitted = true;
-    map.fitBounds(L.latLngBounds(active.map(m => [m.lat, m.lng])).pad(0.4), { maxZoom: 16 });
+    map.fitBounds(L.latLngBounds(active.map(m => [m.lat, m.lng])).pad(0.4), { maxZoom: 16, animate: false });
   }
 
   checkNear(active, R);                // «рядом» проверяем всегда — ради уведомлений
@@ -145,6 +152,38 @@ function infoRow(text) {
 }
 
 
+/* ---------- Карта: размер и положение ----------
+   Пока раздел «Карта» скрыт, у карты нулевой размер. Если в это время её двигать,
+   Leaflet считает центр от левого верхнего угла — и при показе всё «уезжает» вправо-вниз.
+   Поэтому: двигаем карту только видимую, а при показе пересчитываем размер
+   и возвращаем её туда, где она стояла. */
+
+const mapVisible = () => !!map && tab === 'map' && $('map').offsetWidth > 0;
+
+// Запоминать, где стоит карта (только пока её видно)
+function rememberView() {
+  if (mapVisible()) mapView = { center: map.getCenter(), zoom: map.getZoom() };
+}
+
+// Раздел «Карта» показали
+function mapShown() {
+  if (!map) return;
+  map.invalidateSize({ pan: false, animate: false });
+  map.setView(mapView.center, mapView.zoom, { reset: true });   // reset — пересчитать и положение маркеров
+}
+
+// Размер карты поменялся (поворот экрана, клавиатура) — центр остаётся на месте
+function watchMapSize() {
+  map.on('moveend zoomend', rememberView);
+  if (!window.ResizeObserver) return;
+  new ResizeObserver(() => {
+    if (!mapVisible()) return;
+    map.invalidateSize({ pan: false, animate: false });
+    map.setView(mapView.center, mapView.zoom, { animate: false });
+  }).observe($('map'));
+}
+
+
 /* ---------- Маркеры на карте ---------- */
 
 function renderMarkers(active) {
@@ -214,8 +253,9 @@ function renderDetail() {
   const id = selected, m = members[id], p = lastKnown[id], self = id === me.id;
   box.hidden = false;
 
-  // Фото, имя, статус
-  $('dAv').replaceChildren(avatarEl(m, true));
+  // Фото (пересоздаём, только если сменились человек, имя или фото), имя, статус
+  const avSig = id + '|' + m.name + '|' + avatarOf(id).length;
+  if ($('dAv').dataset.sig !== avSig) { $('dAv').dataset.sig = avSig; $('dAv').replaceChildren(avatarEl(m, true)); }
   $('dName').textContent = m.name + (self ? ' (вы)' : '');
   $('dSeen').textContent = statusText(m);
 
@@ -320,10 +360,14 @@ async function notify(title, body, tag) {
   } catch (e) {}
 }
 
-// Короткий звуковой сигнал
+// Короткий звуковой сигнал. Аудиоконтекст один на всё приложение:
+// браузер разрешает лишь несколько, и новый на каждый сигнал быстро «съел» бы лимит — звук бы пропал.
+let audioCtx = null;
 function beep() {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = audioCtx;
+    if (ctx.state === 'suspended') ctx.resume();
     const osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.frequency.value = 880;
     gain.gain.value = 0.15;

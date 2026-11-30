@@ -83,7 +83,9 @@
 /* ---------- 3. Основа страницы ---------- */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-html { background: var(--bg); }
+/* Страница никогда не двигается вбок (иначе на телефоне её можно «сдвинуть» пальцем вправо).
+   overflow на <html> относится ко всему окну и не ломает «липкую» шапку. */
+html { background: var(--bg); overflow-x: hidden; }
 
 body {
   margin: 0;
