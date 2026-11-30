@@ -127,3 +127,23 @@ let routeBusy = false;
 
 // Перерисовка не чаще одного раза за кадр
 let renderQueued = false;
+
+// Чат
+let chat = new Map();   // id сообщения → { id, from, name, ts, type, text, lat, lng, pending }
+let chatRead = 0;       // время последнего прочитанного сообщения
+let tempMarker = null;  // временная метка на карте (место из чата)
+
+// Разделы и батарея
+let tab = 'map';        // открытый раздел: map | chat | family | me
+let battery = null;     // мой заряд: { level: 0–100, charging }
+
+
+/* ---------- Название и чат ---------- */
+
+const APP_NAME  = 'Орунбековы';
+const CHAT_TTL  = 7 * 86400;   // сообщения хранятся на сервере 7 дней
+const CHAT_KEEP = 300;         // в телефоне — не больше 300 последних
+const CHAT_MAX  = 2000;        // длина сообщения, символов
+
+// Быстрые фразы над полем ввода
+const QUICK = ['Я дома', 'Выезжаю', 'Скоро буду', 'Всё хорошо', 'Перезвони мне', 'Где ты?'];

@@ -1,8 +1,9 @@
 /* ==========================================================================
    network.js — связь с семьёй через MQTT
    Каналы (топики) семьи:
-     <base>/m/<id> — состояние участника: имя, номер, координаты
-     <base>/a/<id> — фото участника (отдельно, чтобы не пересылать его каждую минуту)
+     <base>/m/<id>        — состояние участника: имя, номер, координаты, заряд
+     <base>/a/<id>        — фото участника (отдельно, чтобы не пересылать его каждую минуту)
+     <base>/c/<id>/<msg>  — сообщения чата (каждое — отдельный топик, см. chat.js)
    Сообщения «retain»: сервер хранит последнее и сразу отдаёт его новым участникам.
    ========================================================================== */
 
@@ -25,10 +26,11 @@ function connect() {
     });
 
     c.on('connect', () => {
-      c.subscribe([base + '/m/+', base + '/a/+'], { qos: 1 });
+      c.subscribe([base + '/m/+', base + '/a/+', base + '/c/+/+'], { qos: 1 });
       netUI();
       announce();          // сообщить семье своё состояние
       publishAvatar([c]);  // и своё фото
+      flushChat([c]);      // и сообщения, написанные без связи
     });
     c.on('message', (topic, payload) => onMessage(topic, payload));
     ['close', 'offline', 'error'].forEach(ev => c.on(ev, netUI));
@@ -48,6 +50,8 @@ function netUI() {
 /* ---------- Входящие сообщения ---------- */
 
 async function onMessage(topic, payload) {
+  if (topic.startsWith(base + '/c/')) return onChat(topic, payload);   // сообщение чата
+
   const parts = topic.split('/');
   const id = parts.pop();
   const kind = parts.pop();          // 'm' — состояние, 'a' — фото
@@ -73,6 +77,8 @@ async function onMessage(topic, payload) {
 
   m.name = String(m.name || 'Без имени').slice(0, 24);
   m.phone = digits(m.phone);
+  m.bat = Number.isFinite(m.bat) && m.bat >= 0 && m.bat <= 100 ? Math.round(m.bat) : null;
+  m.chg = m.chg === true;
   if (members[id] && members[id].ts > m.ts) return;      // пришло старое — пропускаем
 
   setMember(m);
@@ -138,6 +144,7 @@ async function publishAvatar(targets = clients) {
 function myState() {
   const s = { id: me.id, name: me.name, phone: me.phone, ts: Date.now(), sharing: watchId != null };
   if (s.sharing && lastPos) Object.assign(s, { lat: lastPos.lat, lng: lastPos.lng, acc: lastPos.acc });
+  if (battery) Object.assign(s, { bat: battery.level, chg: battery.charging });   // заряд телефона
   return s;
 }
 

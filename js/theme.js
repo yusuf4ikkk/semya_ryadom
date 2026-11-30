@@ -21,7 +21,7 @@ const resolveTheme = mode => (mode === 'dark' || (mode === 'auto' && darkQuery.m
 function applyTheme() {
   const theme = resolveTheme(themeMode());
   document.documentElement.dataset.theme = theme;
-  $('themeColor').content = theme === 'dark' ? '#17212b' : '#f0f2f5';
+  $('themeColor').content = theme === 'dark' ? '#0a1119' : '#eef3f9';
 
   for (const b of $('themeSeg').querySelectorAll('button')) {
     b.classList.toggle('on', b.dataset.mode === themeMode());

@@ -129,7 +129,7 @@ $('pSave').onclick = () => {
   $('name').value = name;                       // и на экране входа тоже
   $('phone').value = fmtPhone(phone);
 
-  $('pSave').textContent = 'Сохранено ✓';
+  $('pSave').textContent = 'Сохранено';
   setTimeout(() => { $('pSave').textContent = 'Сохранить'; }, 1800);
 
   announce();

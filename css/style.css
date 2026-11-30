@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Семья рядом — стили в духе Telegram
-   Две темы: светлая (по умолчанию) и тёмная — html[data-theme="dark"].
-   Тему выбирает js/theme.js (Авто / Светлая / Тёмная).
+   Орунбековы — стили
+   Стиль: Telegram + матовое стекло (glass). Две темы: светлая (по умолчанию)
+   и тёмная — html[data-theme="dark"]; тему выбирает js/theme.js.
    Все цвета — переменные в :root, тёмная тема их переопределяет.
    ========================================================================== */
 
@@ -10,62 +10,71 @@
 :root {
   color-scheme: light;
 
-  --bg:     #f0f2f5;      /* фон страницы */
-  --card:   #ffffff;      /* карточки */
-  --field:  #f1f3f5;      /* поля ввода, строки внутри карточек */
-  --ink:    #0f1419;      /* основной текст */
-  --mute:   #707579;      /* второстепенный текст (как в Telegram) */
-  --line:   #e4e7eb;      /* рамки и разделители */
+  --bg:      #eef3f9;                    /* фон под цветными пятнами */
+  --ink:     #0f1419;                    /* основной текст */
+  --mute:    #66707a;                    /* второстепенный текст */
+  --line:    rgba(15, 20, 25, .08);      /* разделители */
 
-  --acc:    #3390ec;      /* фирменный голубой Telegram */
-  --acc-ink:#ffffff;      /* текст на голубом */
-  --sel:    #3390ec;      /* выделенный участник / активная кнопка */
-  --grad:   linear-gradient(135deg, #3ec3ff 0%, #2aabee 45%, #2482e5 100%);
-  --soft:   #3390ec14;    /* лёгкая голубая заливка */
-  --soft2:  #3390ec2e;
+  /* стекло */
+  --glass:       rgba(255, 255, 255, .58);   /* карточки */
+  --glass-hi:    rgba(255, 255, 255, .78);   /* шапка, панель, окна */
+  --glass-line:  rgba(255, 255, 255, .75);   /* светлая кромка стекла */
+  --field:       rgba(110, 130, 155, .12);   /* поля и строки внутри карточек */
+  --blur:        blur(22px) saturate(180%);
 
-  --ok:     #4fae4e;      /* «в сети» */
-  --near:   #f59f2a;      /* «рядом» */
-  --danger: #e53935;
-  --route:  #3390ec;      /* линия маршрута */
-  --wa:     #25d366;      /* WhatsApp */
+  /* цвета Telegram */
+  --acc:     #3390ec;
+  --grad:    linear-gradient(135deg, #3ec3ff 0%, #2aabee 45%, #2482e5 100%);
+  --sel:     #3390ec;                    /* выделенный элемент */
+  --soft:    rgba(51, 144, 236, .10);
+  --soft2:   rgba(51, 144, 236, .20);
 
-  --glass:  rgba(255, 255, 255, .72);   /* шапка с размытием */
-  --sh:     0 1px 2px rgba(16, 35, 60, .06), 0 8px 28px rgba(16, 35, 60, .08);
-  --sh-acc: 0 10px 26px rgba(42, 171, 238, .35);
-  --r:      20px;
+  --ok:      #3fb24b;                    /* «в сети» */
+  --near:    #f59f2a;                    /* «рядом» */
+  --danger:  #ef4444;                    /* SOS, удалить */
+  --route:   #3390ec;
+  --wa:      #25d366;
 
-  /* Узор фона, как обои чатов Telegram: метки, сердечки, домики */
-  --wall: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='%233390ec' stroke-opacity='.10' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 44c-6-8-12-14-12-21a12 12 0 0 1 24 0c0 7-6 13-12 21z'/%3E%3Ccircle cx='30' cy='23' r='4'/%3E%3Cpath d='M118 30c-6-5-11-9-11-14 0-4 3-7 6-7 2 0 4 1 5 3 1-2 3-3 5-3 3 0 6 3 6 7 0 5-5 9-11 14z'/%3E%3Cpath d='M70 92l14-12 14 12v16H70z'/%3E%3Cpath d='M80 108v-9h8v9'/%3E%3Ccircle cx='138' cy='112' r='9'/%3E%3Cpath d='M126 136c2-7 7-10 12-10s10 3 12 10'/%3E%3Cpath d='M22 120l8 8 16-16'/%3E%3Ccircle cx='108' cy='66' r='2'/%3E%3Ccircle cx='52' cy='74' r='2'/%3E%3Cpath d='M60 140c8-6 16-6 24 0s16 6 24 0'/%3E%3C/svg%3E");
+  --sh:      0 1px 1px rgba(16, 35, 60, .04), 0 10px 30px rgba(16, 35, 60, .10);
+  --sh-acc:  0 10px 24px rgba(42, 171, 238, .35);
+  --r:       24px;
+
+  /* цветные пятна фона */
+  --blob1: #6fd0ff;
+  --blob2: #9d8cff;
+  --blob3: #5ee6c8;
 }
 
 
-/* ---------- 2. Тёмная тема (палитра Telegram Desktop «Ночь») ---------- */
+/* ---------- 2. Тёмная тема (палитра Telegram «Ночь») ---------- */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg:     #0e1621;
-  --card:   #17212b;
-  --field:  #242f3d;
-  --ink:    #f5f7f9;
-  --mute:   #7f91a4;
-  --line:   #243140;
+  --bg:      #0a1119;
+  --ink:     #f3f6f9;
+  --mute:    #8b9bad;
+  --line:    rgba(255, 255, 255, .07);
 
-  --acc:    #6ab3f3;
-  --acc-ink:#ffffff;
-  --sel:    #2b5278;      /* цвет выделенного чата в Telegram «Ночь» */
-  --grad:   linear-gradient(135deg, #4fb4f5 0%, #3a8fd9 50%, #2b6cb3 100%);
-  --soft:   #6ab3f31a;
-  --soft2:  #6ab3f333;
+  --glass:       rgba(23, 33, 43, .55);
+  --glass-hi:    rgba(23, 33, 43, .78);
+  --glass-line:  rgba(255, 255, 255, .08);
+  --field:       rgba(255, 255, 255, .06);
 
-  --ok:     #5ec95d;
-  --route:  #6ab3f3;
+  --acc:     #6ab3f3;
+  --grad:    linear-gradient(135deg, #4fb4f5 0%, #3a8fd9 50%, #2b6cb3 100%);
+  --sel:     #2b5278;
+  --soft:    rgba(106, 179, 243, .12);
+  --soft2:   rgba(106, 179, 243, .22);
 
-  --glass:  rgba(23, 33, 43, .74);
-  --sh:     0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35);
-  --sh-acc: 0 10px 26px rgba(58, 143, 217, .35);
+  --ok:      #5ec95d;
+  --route:   #6ab3f3;
 
-  --wall: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='%236ab3f3' stroke-opacity='.06' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 44c-6-8-12-14-12-21a12 12 0 0 1 24 0c0 7-6 13-12 21z'/%3E%3Ccircle cx='30' cy='23' r='4'/%3E%3Cpath d='M118 30c-6-5-11-9-11-14 0-4 3-7 6-7 2 0 4 1 5 3 1-2 3-3 5-3 3 0 6 3 6 7 0 5-5 9-11 14z'/%3E%3Cpath d='M70 92l14-12 14 12v16H70z'/%3E%3Cpath d='M80 108v-9h8v9'/%3E%3Ccircle cx='138' cy='112' r='9'/%3E%3Cpath d='M126 136c2-7 7-10 12-10s10 3 12 10'/%3E%3Cpath d='M22 120l8 8 16-16'/%3E%3Ccircle cx='108' cy='66' r='2'/%3E%3Ccircle cx='52' cy='74' r='2'/%3E%3Cpath d='M60 140c8-6 16-6 24 0s16 6 24 0'/%3E%3C/svg%3E");
+  --sh:      0 1px 1px rgba(0, 0, 0, .25), 0 12px 34px rgba(0, 0, 0, .35);
+  --sh-acc:  0 10px 24px rgba(58, 143, 217, .30);
+
+  --blob1: #1b4f80;
+  --blob2: #3a2c74;
+  --blob3: #0d5a5a;
 }
 
 
@@ -79,49 +88,63 @@ body {
   min-height: 100vh;
   color: var(--ink);
   font: 16px/1.45 Onest, system-ui, -apple-system, "Segoe UI", sans-serif;
-  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  /* узор-обои + мягкое голубое свечение сверху */
-  background:
-    radial-gradient(1000px 500px at 50% -200px, var(--soft2), transparent 70%),
-    var(--wall) repeat,
-    var(--bg);
-  background-attachment: fixed;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
+
+/* Цветные размытые пятна под стеклом — медленно «дышат» */
+.backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg); }
+.backdrop i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; animation: drift 24s ease-in-out infinite alternate; }
+.backdrop i:nth-child(1) { width: 60vmax; height: 60vmax; left: -20vmax; top: -18vmax; background: var(--blob1); }
+.backdrop i:nth-child(2) { width: 50vmax; height: 50vmax; right: -18vmax; top: 20vh; background: var(--blob2); animation-duration: 30s; }
+.backdrop i:nth-child(3) { width: 55vmax; height: 55vmax; left: 10vw; bottom: -30vmax; background: var(--blob3); animation-duration: 36s; }
+@keyframes drift { to { transform: translate(6vmax, 4vmax) scale(1.08); } }
 
 main {
   max-width: 720px;
   margin: 0 auto;
-  padding: 0 16px 32px;
+  padding: 0 16px calc(110px + env(safe-area-inset-bottom));   /* место под нижнюю панель */
   display: grid;
-  grid-template-columns: minmax(0, 1fr);   /* колонка не шире экрана */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 main > * { min-width: 0; }
 
 [hidden] { display: none !important; }
 
-/* Визуально скрытый элемент (например, поле выбора файла внутри кнопки) */
+/* Визуально скрытый элемент (поле выбора файла внутри кнопки) */
 .vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 
-/* Иконки внутри кнопок */
+/* Иконки */
 .ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.with-ic { display: flex; align-items: center; justify-content: center; gap: 8px; }
 
 
-/* ---------- 4. Шапка (прилипает сверху, стекло с размытием) ---------- */
+/* ---------- 4. Стекло ---------- */
+.card, .top, .tabbar, .dialog, .composer, .chat-note, .sep span, .bub {
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.card {
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r);
+  padding: 18px;
+  box-shadow: var(--sh);
+}
+
+
+/* ---------- 5. Шапка ---------- */
 .top {
   position: sticky; top: 0; z-index: 500;
   display: flex; align-items: center; gap: 12px;
   margin: 0 -16px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
-  background: var(--glass);
-  -webkit-backdrop-filter: saturate(1.8) blur(18px);
-  backdrop-filter: saturate(1.8) blur(18px);
-  border-bottom: 1px solid var(--line);
+  background: var(--glass-hi);
+  border-bottom: 1px solid var(--glass-line);
 }
 .logo { width: 40px; height: 40px; border-radius: 12px; flex: none; box-shadow: var(--sh-acc); }
 
 h1 { font-size: 19px; margin: 0; letter-spacing: -.01em; line-height: 1.15; white-space: nowrap; min-width: 0; }
-h1 span { overflow: hidden; text-overflow: ellipsis; }
-h1 span { display: block; font-size: 13px; font-weight: 500; color: var(--mute); margin-top: 2px; }
+h1 span { display: block; font-size: 13px; font-weight: 500; color: var(--mute); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; }
 
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
@@ -133,52 +156,39 @@ h1 span { display: block; font-size: 13px; font-weight: 500; color: var(--mute);
 }
 .net { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); display: inline-block; }
 .net.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
-
-/* Кнопка смены темы: солнце ↔ луна */
-.theme-btn {
-  width: 40px; min-height: 40px; padding: 0; border-radius: 50%;
-  display: grid; place-items: center;
-  background: var(--field); border-color: transparent; color: var(--ink);
-}
-.theme-btn .moon { display: none; }
-:root[data-theme="dark"] .theme-btn .sun { display: none; }
-:root[data-theme="dark"] .theme-btn .moon { display: block; }
-
-
-/* На узком экране в шапке остаётся только цветная точка связи */
-@media (max-width: 460px) {
+@media (max-width: 460px) {           /* на узком экране — только цветная точка */
   .pill { padding: 0; width: 40px; height: 40px; justify-content: center; }
   .pill #netText { display: none; }
   .net { width: 10px; height: 10px; }
 }
 
-
-/* ---------- 5. Карточки и заголовки ---------- */
-.card {
-  background: var(--card);
-  border-radius: var(--r);
-  padding: 18px;
-  box-shadow: var(--sh);
+/* Круглая кнопка-иконка */
+button.round {
+  width: 42px; min-height: 42px; padding: 0; border-radius: 50%; flex: none;
+  display: grid; place-items: center; background: var(--field); color: var(--ink);
 }
+#themeBtn .moon { display: none; }
+:root[data-theme="dark"] #themeBtn .sun { display: none; }
+:root[data-theme="dark"] #themeBtn .moon { display: block; }
 
-h2 {
-  font-size: 15px; margin: 0 0 12px;
-  color: var(--acc); font-weight: 600;   /* как заголовки разделов в настройках Telegram */
-}
 
+/* ---------- 6. Заголовки и текст ---------- */
+h2 { font-size: 15px; margin: 0 0 12px; color: var(--acc); font-weight: 600; }
 .note { font-size: 13px; color: var(--mute); margin: 8px 0 0; }
+.note.with-ic { justify-content: flex-start; align-items: flex-start; }
+.note.with-ic .ic { width: 16px; height: 16px; margin-top: 1px; }
 
 
-/* ---------- 6. Поля ввода и кнопки ---------- */
-input, select {
+/* ---------- 7. Поля ввода и кнопки ---------- */
+input, select, textarea {
   width: 100%; min-height: 50px;
   border-radius: 14px; border: 2px solid transparent;
   background: var(--field); color: var(--ink);
   font: inherit; font-size: 16px; padding: 0 16px;
   transition: border-color .15s, background .15s;
 }
-input:focus, select:focus { outline: none; border-color: var(--acc); background: var(--card); }
-input::placeholder { color: var(--mute); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--acc); background: var(--glass-hi); }
+input::placeholder, textarea::placeholder { color: var(--mute); }
 
 button, .btn {
   min-height: 50px;
@@ -186,47 +196,43 @@ button, .btn {
   background: var(--field); color: var(--ink);
   font: inherit; font-weight: 600; padding: 0 18px;
   cursor: pointer;
-  transition: transform .15s cubic-bezier(.3, .7, .4, 1.4), box-shadow .2s, background .2s, filter .2s;
+  transition: transform .18s cubic-bezier(.3, .7, .4, 1.5), box-shadow .2s, background .2s, filter .2s;
 }
 .btn { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; text-decoration: none; }
-button:hover, .btn:hover { filter: brightness(1.04); }
-button:active, .btn:active { transform: scale(.96); }
+button:hover, .btn:hover { filter: brightness(1.05); }
+button:active, .btn:active { transform: scale(.94); }
 button:focus-visible, .btn:focus-visible, li:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: default; }
 
-/* Главная кнопка — голубой градиент Telegram */
-button.pri, .btn.pri { background: var(--grad); color: var(--acc-ink); box-shadow: var(--sh-acc); }
-/* Тихая кнопка: голубой текст на прозрачном фоне */
-button.ghost { background: var(--soft); color: var(--acc); }
-/* «Выключить», «Выйти» — красный текст */
-button.stop { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+button.pri, .btn.pri { background: var(--grad); color: #fff; box-shadow: var(--sh-acc); }
+button.ghost, .btn.ghost { background: var(--soft); color: var(--acc); }
+button.stop { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+button.with-ic, .btn.with-ic { display: flex; }
 
-/* Галочка-переключатель в настройках */
 label.ck { display: flex; gap: 12px; align-items: center; font-size: 15px; cursor: pointer; }
 label.ck input { width: 22px; min-height: 22px; flex: none; accent-color: var(--acc); }
 
-/* Ряд элементов, который переносится на узком экране */
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .row > * { flex: 1 1 140px; }
 
-/* Разделитель «или» */
 .or { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--mute); font-size: 14px; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
-/* Сегменты: «Авто / Светлая / Тёмная», «Пешком / На машине» */
+/* Сегменты: «Авто / Светлая / Тёмная» */
 .seg { display: flex; gap: 4px; padding: 4px; background: var(--field); border-radius: 16px; }
-.seg > button { flex: 1; min-height: 44px; padding: 0 10px; background: transparent; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.seg > button.on { background: var(--card); color: var(--acc); box-shadow: var(--sh); }
+.seg > button { flex: 1; min-height: 44px; padding: 0 8px; background: transparent; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }
+.seg > button .ic { width: 18px; height: 18px; }
+.seg > button.on { background: var(--glass-hi); color: var(--acc); box-shadow: var(--sh); }
 
 
-/* ---------- 7. Экран входа ---------- */
+/* ---------- 8. Экран входа ---------- */
+#setup { margin-top: 6px; overflow: hidden; }
 .hero {
   position: relative; overflow: hidden;
   margin: -18px -18px 18px; padding: 34px 20px 26px;
-  border-radius: var(--r) var(--r) 0 0;
   background: var(--grad);
   color: #fff; text-align: center;
 }
-/* Логотип с орбитами: по ним «летают» родные */
 .orbit { position: relative; width: 132px; height: 132px; margin: 0 auto 16px; }
 .orbit img { position: absolute; inset: 22px; width: 88px; height: 88px; border-radius: 26px; box-shadow: 0 14px 30px rgba(0, 40, 90, .35); animation: float 4s ease-in-out infinite; }
 .orbit i { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, .35); animation: spin 18s linear infinite; }
@@ -235,55 +241,109 @@ label.ck input { width: 22px; min-height: 22px; flex: none; accent-color: var(--
 .orbit i::after { bottom: 16px; right: 2px; width: 9px; height: 9px; opacity: .8; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes float { 50% { transform: translateY(-6px); } }
-
-.hero b { display: block; font-size: 24px; letter-spacing: -.02em; margin-bottom: 6px; }
+.hero b { display: block; font-size: 26px; letter-spacing: -.02em; margin-bottom: 6px; }
 .hero p { margin: 0 auto; opacity: .92; font-size: 15px; max-width: 32ch; }
 
 
-/* ---------- 8. Передача геолокации ---------- */
+/* ---------- 9. Разделы ---------- */
+#app { margin-top: 6px; }
+.view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; animation: viewIn .35s cubic-bezier(.3, .7, .4, 1); }
+@keyframes viewIn { from { opacity: 0; transform: translateY(10px); } }
+
+
+/* ---------- 10. Нижняя панель-островок (как в Telegram) ---------- */
+.tabbar {
+  position: fixed; z-index: 900;
+  left: 50%; bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 24px));
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  padding: 6px; border-radius: 30px;
+  background: var(--glass-hi);
+  border: 1px solid var(--glass-line);
+  box-shadow: 0 12px 40px rgba(10, 30, 60, .22);
+}
+.tabbar button {
+  position: relative; z-index: 1;
+  min-height: 54px; padding: 0; border-radius: 24px;
+  background: transparent; color: var(--mute);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 11.5px; font-weight: 600;
+}
+.tabbar button .ic { width: 24px; height: 24px; transition: transform .3s cubic-bezier(.3, .7, .4, 1.6); }
+.tabbar button.on { color: var(--acc); }
+.tabbar button.on .ic { transform: translateY(-1px) scale(1.08); }
+/* Подсветка-«капля» под активной вкладкой, переезжает плавно */
+.tabbar .ind {
+  position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 6px;
+  width: calc((100% - 12px) / 4); border-radius: 24px;
+  background: var(--soft2);
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform .45s cubic-bezier(.3, .7, .3, 1.15);
+}
+/* Счётчик непрочитанных */
+.badge {
+  position: absolute; top: 5px; left: calc(50% + 6px);
+  min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px;
+  background: var(--danger); color: #fff; font: 700 11px/19px Onest, sans-serif; text-align: center;
+  box-shadow: 0 0 0 2px var(--glass-hi);
+  animation: pop .35s cubic-bezier(.3, .7, .4, 1.6);
+}
+
+
+/* ---------- 11. Раздел «Карта» ---------- */
 .share { display: flex; align-items: center; gap: 14px; position: relative; overflow: hidden; transition: background .4s; }
-.share.on { background: var(--grad); color: #fff; }
+.share.on { background: var(--grad); color: #fff; border-color: transparent; }
 .share.on .note { color: rgba(255, 255, 255, .85); }
-.share.on button.stop { background: rgba(255, 255, 255, .18); color: #fff; }
+.share.on button.stop { background: rgba(255, 255, 255, .2); color: #fff; }
 
 /* Точка-«радар»: при передаче расходятся волны */
 .dot { position: relative; width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--mute); opacity: .5; }
 .dot.on { background: #fff; opacity: 1; }
-.dot.on::before, .dot.on::after {
-  content: ""; position: absolute; inset: 0; border-radius: 50%;
-  border: 2px solid #fff; animation: radar 2.2s ease-out infinite;
-}
+.dot.on::before, .dot.on::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #fff; animation: radar 2.2s ease-out infinite; }
 .dot.on::after { animation-delay: 1.1s; }
 @keyframes radar { from { transform: scale(1); opacity: .9; } to { transform: scale(4); opacity: 0; } }
 
 /* Плашка «кто-то рядом» */
 .banner {
   display: flex; align-items: center; gap: 10px;
-  background: linear-gradient(135deg, #ffb547, var(--near));
-  color: #fff; font-weight: 600;
-  border-radius: 16px; padding: 14px 16px;
-  box-shadow: 0 10px 24px rgba(245, 159, 42, .35);
+  background: linear-gradient(135deg, #ffb547, var(--near)); color: #fff; font-weight: 600;
+  border-radius: 18px; padding: 14px 16px; box-shadow: 0 10px 24px rgba(245, 159, 42, .35);
   animation: pop .4s cubic-bezier(.3, .7, .4, 1.4);
 }
-@keyframes pop { from { transform: scale(.9); opacity: 0; } }
+.banner.sos { background: linear-gradient(135deg, #ff7a7a, var(--danger)); box-shadow: 0 10px 24px rgba(239, 68, 68, .4); cursor: pointer; }
+@keyframes pop { from { transform: scale(.85); opacity: 0; } }
 
-
-/* ---------- 9. Карта ---------- */
+/* Карта */
+.map-wrap { position: relative; }
 #map {
-  height: min(52vh, 440px);
-  border-radius: var(--r);
-  box-shadow: var(--sh);
-  z-index: 0;
-  background: var(--field);
+  height: min(58vh, 520px);
+  border-radius: var(--r); border: 1px solid var(--glass-line);
+  box-shadow: var(--sh); z-index: 0; background: var(--field);
 }
-/* В тёмной теме карта тоже тёмная: инвертируем плитки */
 :root[data-theme="dark"] #map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.7); }
-:root[data-theme="dark"] .leaflet-control-zoom a,
-:root[data-theme="dark"] .leaflet-control-attribution { background: var(--card) !important; color: var(--mute) !important; border-color: var(--line) !important; }
+.leaflet-control-zoom { border: 0 !important; box-shadow: var(--sh) !important; border-radius: 14px !important; overflow: hidden; }
+.leaflet-control-zoom a { background: var(--glass-hi) !important; color: var(--ink) !important; border-color: var(--line) !important; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.leaflet-control-attribution { background: var(--glass) !important; color: var(--mute) !important; border-radius: 8px 0 0 0; }
 .leaflet-tooltip { font: 600 13px Onest, system-ui, sans-serif; border-radius: 10px; border: 0; box-shadow: var(--sh); }
 
+/* Кнопка SOS поверх карты */
+.sos-fab {
+  position: absolute; top: 12px; right: 12px; z-index: 450;
+  width: 56px; min-height: 56px; padding: 0; border-radius: 50%;
+  background: linear-gradient(135deg, #ff7a7a, var(--danger)); color: #fff;
+  font-weight: 800; font-size: 14px; letter-spacing: .04em;
+  box-shadow: 0 8px 22px rgba(239, 68, 68, .45);
+}
+.sos-fab::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--danger); animation: radar 2.4s ease-out infinite; opacity: .6; }
 
-/* ---------- 10. Аватарки (градиенты как у Telegram) ---------- */
+/* Временная метка «место из чата» */
+.ping { width: 22px; height: 22px; border-radius: 50%; background: var(--danger); border: 3px solid #fff; box-shadow: 0 0 0 0 rgba(239, 68, 68, .6); animation: ping 1.6s infinite; }
+.ping.loc { background: var(--acc); }
+@keyframes ping { to { box-shadow: 0 0 0 22px rgba(239, 68, 68, 0); } }
+
+
+/* ---------- 12. Аватарки (градиенты как у Telegram) ---------- */
 .av {
   width: 50px; height: 50px; border-radius: 50%; flex: none; overflow: hidden;
   display: grid; place-items: center;
@@ -291,45 +351,48 @@ label.ck input { width: 22px; min-height: 22px; flex: none; accent-color: var(--
 }
 .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .av.big { width: 104px; height: 104px; font-size: 40px; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
+.av.sm { width: 34px; height: 34px; font-size: 14px; }
 
-/* Обёртка аватарки с зелёной точкой «в сети» */
 .avw { position: relative; flex: none; display: block; }
 .avw.live::after {
   content: ""; position: absolute; right: 1px; bottom: 1px;
   width: 14px; height: 14px; border-radius: 50%;
-  background: var(--ok); border: 3px solid var(--card);
+  background: var(--ok); border: 3px solid var(--card-solid, #fff);
 }
+:root[data-theme="dark"] .avw.live::after { border-color: #17212b; }
 
 
-/* ---------- 11. Список участников (как список чатов) ---------- */
+/* ---------- 13. Раздел «Семья»: поиск и список ---------- */
 .search {
   margin-bottom: 8px; padding-left: 46px; border-radius: 999px;
-  /* иконка лупы */
-  background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23707579' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='9' r='6'/%3E%3Cpath d='m14 14 4 4'/%3E%3C/svg%3E") no-repeat 16px center;
+  background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23808a94' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='9' r='6'/%3E%3Cpath d='m14 14 4 4'/%3E%3C/svg%3E") no-repeat 16px center;
 }
 
 .list { list-style: none; margin: 0 -10px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.list li {
-  display: flex; align-items: center; gap: 12px;
-  padding: 9px 10px; border-radius: 14px;
-  transition: background .15s;
-}
+.list li { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 16px; transition: background .15s; }
 .list li:not([data-id]) { color: var(--mute); font-size: 14px; padding: 14px 10px; }
 .list li[data-id] { cursor: pointer; }
 .list li[data-id]:hover { background: var(--field); }
-.list li.sel { background: var(--sel); color: #fff; }                  /* выбранный — как открытый чат */
-.list li.sel small, .list li.sel .dist { color: rgba(255, 255, 255, .85) !important; }
-.list li.sel .avw.live::after { border-color: var(--sel); }
-.list li.near:not(.sel) { background: color-mix(in srgb, var(--near) 14%, transparent); }
+.list li.sel { background: var(--sel); color: #fff; }
+.list li.sel small, .list li.sel .meta { color: rgba(255, 255, 255, .85) !important; }
+.list li.near:not(.sel) { background: color-mix(in srgb, var(--near) 16%, transparent); }
 
 .list .nm { flex: 1; min-width: 0; font-weight: 600; }
-.list small { display: block; color: var(--mute); font-weight: 400; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.list small.on { color: var(--acc); }                                   /* «обновлено только что» — голубым, как «в сети» */
+.list small { display: flex; align-items: center; gap: 4px; color: var(--mute); font-weight: 400; font-size: 13.5px; overflow: hidden; white-space: nowrap; }
+.list small > span { overflow: hidden; text-overflow: ellipsis; }
+.list small .ic { width: 14px; height: 14px; }
+.list small.on { color: var(--acc); }
 .list small.ad { color: var(--ink); opacity: .75; }
-.dist { font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--mute); align-self: flex-start; margin-top: 4px; }
+
+/* Справа: расстояние и заряд */
+.meta { display: grid; justify-items: end; gap: 4px; font-size: 13px; font-weight: 600; color: var(--mute); white-space: nowrap; align-self: flex-start; margin-top: 3px; }
+.bat { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
+.bat .ic { width: 18px; height: 18px; }
+.bat.low { color: var(--danger); }
+.bat.chg { color: var(--ok); }
 
 
-/* ---------- 12. Карточка участника (как профиль в Telegram) ---------- */
+/* ---------- 14. Карточка участника (как профиль Telegram) ---------- */
 .detail { padding: 0; overflow: hidden; animation: rise .35s cubic-bezier(.3, .7, .4, 1); }
 @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
 
@@ -337,78 +400,158 @@ label.ck input { width: 22px; min-height: 22px; flex: none; accent-color: var(--
 .detail .head .av { margin: 0 auto 12px; }
 .detail .head b { display: block; font-size: 21px; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .detail .head .note { margin: 2px 0 0; }
-button.x {
-  position: absolute; top: 12px; right: 12px;
-  width: 38px; min-height: 38px; padding: 0; border-radius: 50%;
-  display: grid; place-items: center; background: var(--card); box-shadow: var(--sh);
-}
+button.x { position: absolute; top: 12px; right: 12px; width: 38px; min-height: 38px; background: var(--glass-hi); box-shadow: var(--sh); }
 
-/* Кнопки действий: «WhatsApp», «Пешком», «На машине» */
 .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; padding: 0 18px; }
 .acts > * {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  min-height: 66px; padding: 8px 4px; border-radius: 16px;
+  min-height: 66px; padding: 8px 2px; border-radius: 16px;
   background: var(--field); color: var(--acc);
-  font-size: 13px; font-weight: 600; text-decoration: none;
+  font-size: 12.5px; font-weight: 600; text-decoration: none;
 }
-.acts > * .ic { width: 26px; height: 26px; }
+.acts > * .ic { width: 25px; height: 25px; }
 .acts > .wa { color: var(--wa); }
 .acts > button.on { background: var(--sel); color: #fff; box-shadow: var(--sh-acc); }
 
-/* Информация: значение сверху, подпись снизу — как в профиле Telegram */
 .info { margin: 14px 18px 0; border-radius: 16px; background: var(--field); overflow: hidden; }
 .info .it { padding: 11px 14px; }
 .info .it + .it { border-top: 1px solid var(--line); }
-.info .it > div { font-weight: 500; overflow-wrap: anywhere; }
+.info .it > div { font-weight: 500; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; }
 .info .it > span { display: block; font-size: 13px; color: var(--mute); }
 .info a { color: var(--acc); text-decoration: none; font-weight: 600; }
 
-/* Маршрут */
 .routebox { padding: 0 18px 18px; }
-.rinfo {
-  margin-top: 12px; padding: 12px 14px; border-radius: 14px;
-  background: var(--soft); color: var(--ink); font-weight: 600;
-  display: flex; align-items: center; gap: 10px;
-}
-.rinfo::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--route); box-shadow: 0 0 0 4px var(--soft2); flex: none; }
+.rinfo { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--soft); font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.rinfo .ic { color: var(--route); }
 .links { margin-top: 10px; }
 .links .btn { min-height: 44px; font-size: 14px; background: transparent; border-color: var(--line); color: var(--ink); }
+.links .btn .ic { width: 16px; height: 16px; color: var(--mute); }
 
 
-/* ---------- 13. Профиль, настройки, код семьи ---------- */
+/* ---------- 15. Раздел «Чат» ---------- */
+#view-chat { gap: 6px; padding-bottom: 150px; }   /* место под поле ввода */
+.chat-note {
+  justify-self: center; display: flex; align-items: center; gap: 6px;
+  font-size: 12.5px; color: var(--mute); text-align: center;
+  background: var(--glass); border: 1px solid var(--glass-line); border-radius: 999px; padding: 6px 12px;
+}
+.chat-note .ic { width: 14px; height: 14px; }
+.msgs { display: grid; gap: 3px; }
+
+/* Разделитель дня */
+.sep { text-align: center; margin: 10px 0 4px; }
+.sep span { display: inline-block; font-size: 12.5px; font-weight: 600; color: var(--ink); background: var(--glass); border: 1px solid var(--glass-line); border-radius: 999px; padding: 4px 12px; }
+
+/* Пустой чат */
+.empty { text-align: center; padding: 40px 20px; color: var(--mute); }
+.empty .ic { width: 54px; height: 54px; color: var(--acc); stroke-width: 1.5; margin-bottom: 8px; }
+.empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; }
+
+/* Сообщение */
+.msg { display: flex; align-items: flex-end; gap: 8px; animation: msgIn .3s cubic-bezier(.3, .7, .4, 1.2); }
+@keyframes msgIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+.msg.mine { justify-content: flex-end; }
+.msg .spacer { width: 34px; flex: none; }
+.msg .av.sm { cursor: pointer; }
+.bub {
+  max-width: min(78%, 460px); padding: 7px 12px 6px; border-radius: 18px;
+  background: var(--glass-hi); border: 1px solid var(--glass-line); box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+  user-select: text; -webkit-user-select: text;
+}
+.msg:not(.mine) .bub.tail { border-bottom-left-radius: 6px; }
+.msg.mine .bub { background: var(--grad); color: #fff; border-color: transparent; }
+.msg.mine .bub.tail { border-bottom-right-radius: 6px; }
+.bub .who { font-size: 13.5px; font-weight: 600; margin-bottom: 1px; }
+.bub .tx { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bub .tm { float: right; display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; opacity: .7; margin: 7px 0 -3px 10px; }
+.bub .tm .ic { width: 15px; height: 15px; }
+
+/* Сообщение с местом или SOS */
+.lc { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; }
+.lc .ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--soft2); color: var(--acc); flex: none; }
+.msg.mine .lc .ico { background: rgba(255, 255, 255, .22); color: #fff; }
+.lc b { display: block; }
+.lc small { display: block; opacity: .75; font-size: 12.5px; }
+.bub .mini {
+  min-height: 34px; padding: 0 12px; border-radius: 12px; font-size: 13px;
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 2px;
+  background: var(--soft); color: var(--acc);
+}
+.msg.mine .bub .mini { background: rgba(255, 255, 255, .22); color: #fff; }
+.msg.sos .bub { background: linear-gradient(135deg, #ff7a7a, var(--danger)); color: #fff; border-color: transparent; }
+.msg.sos .lc .ico { background: rgba(255, 255, 255, .22); color: #fff; }
+.msg.sos .bub .mini { background: rgba(255, 255, 255, .22); color: #fff; }
+.msg.sos .who { color: #fff !important; }
+
+/* Поле ввода над нижней панелью */
+.composer {
+  position: fixed; z-index: 800;
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  width: min(688px, calc(100% - 24px));
+  padding: 8px; border-radius: 26px;
+  background: var(--glass-hi); border: 1px solid var(--glass-line);
+  box-shadow: 0 10px 34px rgba(10, 30, 60, .18);
+}
+.quick { display: flex; gap: 6px; overflow-x: auto; padding: 0 2px 8px; scrollbar-width: none; }
+.quick::-webkit-scrollbar { display: none; }
+.quick button { flex: none; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; background: var(--soft); color: var(--acc); }
+.crow { display: flex; align-items: flex-end; gap: 6px; }
+.crow textarea { min-height: 42px; max-height: 120px; padding: 10px 14px; border-radius: 21px; resize: none; line-height: 1.35; }
+.crow button.round { width: 42px; min-height: 42px; }
+.crow button.send { background: var(--grad); color: #fff; box-shadow: var(--sh-acc); }
+.crow button.sos { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+
+/* ---------- 16. Раздел «Профиль» ---------- */
 .prof { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .prof .av { width: 72px; height: 72px; font-size: 28px; }
 .prof .row { flex: 1 1 220px; }
+.prof .row > * { display: flex; align-items: center; justify-content: center; gap: 8px; }
 
 .set-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .set-row > label { flex: 1 1 auto; }
 .set-row > select { flex: 0 0 130px; }
-.set-gap { height: 1px; background: var(--line); margin: 14px 0; }
 
 .code {
   font: 700 20px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   letter-spacing: .06em; color: var(--acc); white-space: nowrap;
-  padding: 10px 14px; background: var(--soft); border-radius: 12px; text-align: center;
+  padding: 12px 14px; background: var(--soft); border-radius: 14px; text-align: center;
 }
 
 
-/* ---------- 14. Всплывающее окно ---------- */
+/* ---------- 17. Всплывающее окно ---------- */
 .dialog {
-  position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 1000;
+  position: fixed; left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 1000;
   max-width: 520px; margin: auto;
-  background: var(--glass);
-  -webkit-backdrop-filter: saturate(1.8) blur(20px);
-  backdrop-filter: saturate(1.8) blur(20px);
+  background: var(--glass-hi);
   box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
   animation: rise .3s cubic-bezier(.3, .7, .4, 1);
 }
 
 
-/* ---------- 15. Анимация смены темы (круг от кнопки) ---------- */
+/* ---------- 18. «Скачать приложение» ---------- */
+.get-app { display: flex; align-items: center; gap: 14px; cursor: pointer; flex-wrap: wrap; }
+.get-app img { width: 56px; height: 56px; border-radius: 15px; box-shadow: var(--sh-acc); flex: none; }
+.get-app > div { flex: 1 1 160px; min-width: 0; }
+.get-app b { display: block; }
+.get-app .note { display: block; margin: 2px 0 0; }
+.get-app button { flex: 0 0 auto; }
+
+.sheet { text-align: center; padding-top: 26px; z-index: 1100; }
+.sheet .x { position: absolute; top: 12px; right: 12px; }
+.sheet-icon { width: 72px; height: 72px; border-radius: 18px; box-shadow: var(--sh-acc); margin-bottom: 10px; }
+.sheet > b { display: block; font-size: 19px; margin-bottom: 14px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; text-align: left; counter-reset: s; }
+.steps li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--field); font-weight: 500; }
+.steps .ico { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft2); color: var(--acc); flex: none; }
+
+
+/* ---------- 19. Анимация смены темы (круг от кнопки) ---------- */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 
-/* ---------- 16. Без анимаций для тех, кто их отключил ---------- */
+/* ---------- 20. Без анимаций для тех, кто их отключил ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

@@ -18,6 +18,18 @@ function statusText(m) {
 }
 
 
+// Значок батареи: «54%», красный — если меньше 20%, зелёный — если заряжается
+function batteryEl(m, long) {
+  if (m.bat == null && !(m.id === me.id && battery)) return null;
+  const level = m.id === me.id && battery ? battery.level : m.bat;
+  const chg = m.id === me.id && battery ? battery.charging : m.chg;
+  const b = el('span', 'bat' + (chg ? ' chg' : level < 20 ? ' low' : ''), null, icon(chg ? 'bolt' : 'battery'));
+  b.append(document.createTextNode(level + '%' + (long && chg ? ' · заряжается' : '')));
+  b.title = 'Заряд телефона';
+  return b;
+}
+
+
 /* ---------- Поиск по имени или номеру WhatsApp ---------- */
 
 function matches(m, q) {
@@ -96,27 +108,22 @@ function renderList(mine, R) {
     nm.className = 'nm';
     nm.textContent = m.name + (m.id === me.id ? ' (вы)' : '');
 
-    const status = document.createElement('small');
-    status.textContent = statusText(m) + (m.phone ? ' · ' + fmtPhone(m.phone) : '');
-    if (isActive(m)) status.className = 'on';     // свежие данные — голубым, как «в сети»
+    const status = el('small', isActive(m) ? 'on' : '', null,   // свежие данные — голубым, как «в сети»
+      el('span', '', statusText(m) + (m.phone ? ' · ' + fmtPhone(m.phone) : '')));
     nm.append(status);
 
     const at = addrText(m.id);
-    if (at) {
-      const ad = document.createElement('small');
-      ad.className = 'ad';
-      ad.textContent = '📍 ' + at;
-      nm.append(ad);
-    }
+    if (at) nm.append(el('small', 'ad', null, icon('pin'), el('span', '', at)));
 
-    // Расстояние до меня
-    const d = document.createElement('span');
-    d.className = 'dist';
+    // Справа: расстояние до меня и заряд батареи
+    const d = el('div', 'meta');
     if (isActive(m) && meOn && m.id !== me.id) {
       const x = dist(mine, m);
-      d.textContent = fmt(x);
+      d.append(el('span', '', fmt(x)));
       if (x <= R) li.classList.add('near');
     }
+    const bat = batteryEl(m);
+    if (bat) d.append(bat);
 
     // Аватарка с зелёной точкой «в сети», если участник сейчас делится местом
     const avw = document.createElement('span');
@@ -179,6 +186,7 @@ function renderMarkers(active) {
 // Открыть карточку участника и показать его на карте
 function openMember(id) {
   if (!members[id]) return;
+  showTab('map');                      // карточка участника — в разделе «Карта»
   if (selected !== id) clearRoute();
   selected = id;
   render();
@@ -223,6 +231,12 @@ function renderDetail() {
   }
   $('dWa').hidden = !m.phone || self;
   $('dWa').href = m.phone ? 'https://wa.me/' + m.phone : '#';
+  $('dChat').hidden = self;
+
+  // Заряд батареи
+  const bat = batteryEl(m, true);
+  $('dBatRow').hidden = !bat;
+  if (bat) $('dBat').replaceChildren(bat);
 
   // Адрес
   $('dAddr').textContent = !p
@@ -239,7 +253,7 @@ function renderDetail() {
   const canRoute = !!p && !self;
   $('routeBox').hidden = !canRoute;
   $('rFoot').hidden = $('rCar').hidden = !canRoute;
-  $('acts').hidden = !canRoute && $('dWa').hidden;   // нет ни одной кнопки — прячем ряд
+  $('acts').hidden = self;             // себе не пишем и маршрут не строим
   if (!canRoute) return;
 
   const mine = route && route.id === id;

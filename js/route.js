@@ -72,7 +72,7 @@ async function drawRoute(from, to, fit) {
       throw new Error('noroute');
     }
     latlngs = best.geometry.coordinates.map(c => [c[1], c[0]]);   // [lng,lat] → [lat,lng]
-    info = (r.mode === 'car' ? '🚗 На машине: ' : '🚶 Пешком: ') + fmt(best.distance) + ' · ' + fmtDur(best.duration);
+    info = (r.mode === 'car' ? 'На машине: ' : 'Пешком: ') + fmt(best.distance) + ' · ' + fmtDur(best.duration);
   } catch (e) {
     latlngs = null;
     info = 'Не удалось построить маршрут по дорогам — показано направление по прямой ('

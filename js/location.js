@@ -1,5 +1,5 @@
 /* ==========================================================================
-   location.js — передача своей геолокации семье
+   location.js — передача своей геолокации и заряда батареи семье
    ========================================================================== */
 
 
@@ -85,4 +85,25 @@ function getPosOnce() {
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 },
     );
   });
+}
+
+
+/* ---------- Заряд батареи ---------- */
+
+// Следить за зарядом телефона и сообщать семье (работает в Chrome на Android и компьютере;
+// iPhone заряд сайтам не сообщает — тогда просто не показываем)
+async function watchBattery() {
+  if (!navigator.getBattery) return;
+  try {
+    const b = await navigator.getBattery();
+    const read = () => { battery = { level: Math.round(b.level * 100), charging: b.charging }; };
+    read();
+    b.addEventListener('levelchange', () => {
+      const before = battery.level;
+      read();
+      if (Math.abs(battery.level - before) >= 5) announce();   // не чаще чем на каждые 5%
+    });
+    b.addEventListener('chargingchange', () => { read(); announce(); });
+    announce();
+  } catch (e) {}
 }

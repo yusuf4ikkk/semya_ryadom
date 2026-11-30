@@ -13,9 +13,10 @@ async function enter(familyCode) {
   base = await deriveTopic(familyCode);
   history.replaceState(null, '', location.pathname + '#' + pretty(familyCode));
 
-  // Показать основной экран
+  // Показать основной экран и нижнюю панель
   $('setup').hidden = true;
   $('app').hidden = false;
+  $('tabbar').hidden = false;
   $('codeShow').textContent = pretty(familyCode);
 
   // Карта (создаётся один раз). Центр по умолчанию — Бишкек.
@@ -36,8 +37,10 @@ async function enter(familyCode) {
   lastKnown = {};
   addr = {};
   geoQ = [];
+  loadChat();                          // история чата этой семьи из телефона
 
   profileUI();
+  showTab(store.get('tab') || 'map');  // последний открытый раздел
   connect();
   if (store.get('sharing') === '1') startSharing();
   else { announce(); render(); }
@@ -54,7 +57,7 @@ function needName() {
 }
 
 // Новый случайный код семьи из 12 символов
-const newCode = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => ALPH[b % 32]).join('');
+const newCode = () => rid(12);
 
 
 /* ---------- Кнопки экрана входа ---------- */
@@ -90,6 +93,7 @@ document.addEventListener('visibilitychange', () => {
   if (code) {
     clients.forEach(c => { if (!c.connected) c.reconnect(); });
     if (lastPos) announce();
+    markRead();                        // открыли приложение на чате — сообщения прочитаны
   }
 });
 
@@ -119,6 +123,15 @@ $('list').onkeydown = e => {
 
 $('dClose').onclick = closeMember;
 
+// «Чат» в карточке участника — открыть чат семьи и обратиться по имени
+$('dChat').onclick = () => {
+  const m = members[selected];
+  showTab('chat');
+  if (m && !$('msgInput').value) $('msgInput').value = m.name + ', ';
+  $('msgInput').focus();
+  autosize();
+};
+
 // Обновлять «N мин назад» и проверять «рядом» каждые 20 секунд
 setInterval(render, 20000);
 
@@ -139,7 +152,7 @@ $('allPairs').onchange = () => {
 };
 
 function notifLabel() {
-  if ('Notification' in window && Notification.permission === 'granted') $('notifBtn').textContent = 'Уведомления включены';
+  if ('Notification' in window && Notification.permission === 'granted') $('notifBtn').lastChild.textContent = 'Включены';
 }
 notifLabel();
 
@@ -160,15 +173,15 @@ $('testBtn').onclick = () => notify('Проверка', 'Так будет вы�
 
 $('copy').onclick = async () => {
   const url = location.origin + location.pathname + '#' + pretty(code);
-  const text = 'Присоединяйся к нашей семье в «Семья рядом»: ' + url;
+  const text = 'Присоединяйся к нашей семье в приложении «' + APP_NAME + '»: ' + url;
   try {
-    if (navigator.share) { await navigator.share({ title: 'Семья рядом', text, url }); return; }
+    if (navigator.share) { await navigator.share({ title: APP_NAME, text, url }); return; }
   } catch (e) {
     if (e.name === 'AbortError') return;
   }
   try {
     await navigator.clipboard.writeText(url);
-    $('copy').textContent = 'Ссылка скопирована';
+    $('copy').lastChild.textContent = 'Ссылка скопирована';
   } catch (e) {
     toast(url);
   }
@@ -189,6 +202,9 @@ $('leave').onclick = () => ask('Выйти из семьи? Передача о�
 
 
 /* ---------- Запуск ---------- */
+
+// Заряд батареи — сообщать семье
+watchBattery();
 
 // Service worker — для системных уведомлений
 if ('serviceWorker' in navigator) {

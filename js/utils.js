@@ -5,10 +5,39 @@
 
 /* ---------- Строки и коды ---------- */
 
-// Градиент кружка участника — всегда один и тот же для одного id
+// Номер цвета участника — всегда один и тот же для одного id
+const colorIdx = id => [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % COLORS.length;
+
+// Градиент кружка-аватарки участника
 function colorOf(id) {
-  const [top, bottom] = COLORS[[...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % COLORS.length];
+  const [top, bottom] = COLORS[colorIdx(id)];
   return `linear-gradient(180deg, ${top}, ${bottom})`;
+}
+
+// Цвет имени участника в чате
+const nameColor = id => COLORS[colorIdx(id)][1];
+
+// Случайный id из безопасного алфавита
+const rid = (n = 12) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => ALPH[b % 32]).join('');
+
+// SVG-иконка из набора в index.html: icon('pin') → <svg class="ic"><use href="#i-pin"/></svg>
+function icon(name, cls = 'ic') {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', cls);
+  const use = document.createElementNS(NS, 'use');
+  use.setAttribute('href', '#i-' + name);
+  svg.append(use);
+  return svg;
+}
+
+// Создать элемент: el('div', 'класс', 'текст', дочерние…)
+function el(tag, cls, text, ...children) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  e.append(...children);
+  return e;
 }
 
 // Код семьи: только заглавные буквы и цифры
@@ -73,6 +102,19 @@ function fmtDur(sec) {
   const m = Math.max(1, Math.round(sec / 60));
   if (m < 60) return m + ' мин';
   return Math.floor(m / 60) + ' ч' + (m % 60 ? ' ' + (m % 60) + ' мин' : '');
+}
+
+// Время сообщения: «14:05»
+const hhmm = ts => new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+// День сообщения: «Сегодня», «Вчера», «5 марта»
+function dayLabel(ts) {
+  const d = new Date(ts), today = new Date();
+  const start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((start(today) - start(d)) / 86400000);
+  if (diff === 0) return 'Сегодня';
+  if (diff === 1) return 'Вчера';
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
 }
 
 // Время → «только что», «5 мин назад», «3 ч назад», «2 дн назад»
