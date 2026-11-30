@@ -26,6 +26,7 @@ class _SetupScreenState extends State<SetupScreen> {
     final s = AppScope.read(context);
     if (_name.text.isEmpty) _name.text = s.myName;
     if (_phone.text.isEmpty) _phone.text = fmtPhone(s.myPhone);
+    if (_code.text.isEmpty && s.linkCode != null) _code.text = pretty(s.linkCode!); // пришли по ссылке-приглашению
   }
 
   Future<void> _go(String? code) async {

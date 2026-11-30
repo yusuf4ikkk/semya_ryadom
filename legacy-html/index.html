@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#eef3f9" id="themeColor">
+  <title>Орунбековы</title>
+
+  <!-- Иконки и установка на экран «Домой» -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Орунбековы">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <!-- Тема включается до отрисовки страницы, чтобы не было «вспышки» светлой темы -->
+  <script>
+    (function () {
+      var mode = 'auto';
+      try { mode = localStorage.getItem('sr_theme') || 'auto'; } catch (e) {}
+      var dark = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+
+  <!-- Заранее открыть соединения с серверами библиотек, шрифта и карты — страница грузится быстрее -->
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://a.tile.openstreetmap.org">
+
+  <!-- Карта Leaflet и шрифт Onest -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" crossorigin>
+
+  <!-- Наши стили -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ======================================================================
+     Набор иконок. Используются так: <svg class="ic"><use href="#i-имя"/></svg>
+     ====================================================================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 11.5c0 4.4-3.8 8-8.5 8-1.3 0-2.6-.3-3.7-.8L3.5 20l1.4-3.8a7.6 7.6 0 0 1-1.4-4.7c0-4.4 3.8-8 8.5-8s8.5 3.6 8.5 8z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.1 4.6 1.8 5 4.4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c.8-4 4-6.3 8-6.3s7.2 2.3 8 6.3"/></symbol>
+  <symbol id="i-wa" viewBox="0 0 24 24"><path d="M20.5 11.6a8.4 8.4 0 0 1-12.4 7.4L3.5 20.5l1.6-4.4A8.4 8.4 0 1 1 20.5 11.6z"/><path d="M9 8.5c-.3 2.9 3.1 6.6 6.5 6.6l1-1.6-2-1-1 .9c-1-.4-2.2-1.6-2.6-2.6l.9-1-1-2L9 8.5z"/></symbol>
+  <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="M9.5 21l2-6.5 3 3V22M8 10.5l3.5-3 3 2.5 3 1M11.5 7.5L10 13.5"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17h14v-4.5l-2-5H7l-2 5V17z"/><path d="M3.5 12.5h17M5 17v2M19 17v2"/><circle cx="8" cy="14.5" r=".6"/><circle cx="16" cy="14.5" r=".6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="i-locate" viewBox="0 0 24 24"><path d="M21 3L3 10.5l7.5 3 3 7.5L21 3z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5L4 12z"/><path d="M11.5 13.5L20 4"/></symbol>
+  <symbol id="i-sos" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19L12 3.5z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2.5"/><path d="M22 10.5v3"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L5 13.5h6l-1 8 8-11h-6l1-8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-invite" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5 1.5 0 2.9.4 4 1.2M18 13v7M14.5 16.5h7"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16.5L5.5 12 10 7.5M5.5 12H15"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2zM10 21h4"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 15.5v2a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-2"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M7.5 10.5H6.5a2 2 0 0 0-2 2v6.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18.5" r="1.3"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+</svg>
+
+<!-- Цветной фон под «стеклом» -->
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<main>
+
+  <!-- ============ Шапка ============ -->
+  <header class="top">
+    <img class="logo" src="icon.svg" alt="">
+    <h1>Орунбековы<span id="subTitle">Семья рядом</span></h1>
+    <div class="top-right">
+      <button class="round install" id="installTop" hidden aria-label="Скачать приложение" title="Скачать приложение"><svg class="ic"><use href="#i-download"/></svg></button>
+      <span class="pill" id="netState" hidden title="подключение…"><span class="net" id="netDot"></span><span id="netText">подключение…</span></span>
+      <button class="round" id="themeBtn" aria-label="Сменить тему" title="Сменить тему">
+        <svg class="ic sun"><use href="#i-sun"/></svg>
+        <svg class="ic moon"><use href="#i-moon"/></svg>
+      </button>
+    </div>
+  </header>
+
+
+  <!-- ============ Экран входа ============ -->
+  <section class="card" id="setup">
+    <div class="hero">
+      <div class="orbit"><i></i><img src="icon.svg" alt=""></div>
+      <b>Орунбековы</b>
+      <p>Вся семья на одной карте, свой чат, маршрут к любому из родных и кнопка SOS.</p>
+    </div>
+
+    <input id="name" placeholder="Ваше имя (например, Мама)" maxlength="24" autocomplete="given-name">
+    <input id="phone" type="tel" inputmode="tel" placeholder="Номер WhatsApp (необязательно)" maxlength="22" autocomplete="tel" style="margin-top:8px">
+
+    <button class="pri" id="create" style="width:100%;margin-top:14px">Создать семью</button>
+
+    <div class="or">или войти по коду</div>
+    <div class="row">
+      <input id="code" placeholder="Код семьи" autocapitalize="characters" autocomplete="off">
+      <button class="ghost" id="join" style="flex:0 0 auto">Войти</button>
+    </div>
+
+    <button class="ghost with-ic install" hidden style="width:100%;margin-top:14px"><svg class="ic"><use href="#i-download"/></svg>Скачать приложение</button>
+
+    <p class="note with-ic"><svg class="ic"><use href="#i-lock"/></svg>Регистрация не нужна. Координаты, сообщения, фото и номер шифруются на телефоне кодом семьи: прочитать их может только тот, кто знает код.</p>
+  </section>
+
+
+  <!-- ============ Приложение (после входа) ============ -->
+  <div id="app" hidden>
+
+    <!-- ---------- Раздел «Карта» ---------- -->
+    <section class="view" id="view-map">
+      <div class="banner sos" id="sosBanner" hidden></div>
+      <div class="banner" id="banner" hidden></div>
+
+      <!-- Включить / выключить передачу геолокации -->
+      <div class="card share" id="shareCard">
+        <span class="dot" id="dot"></span>
+        <div style="flex:1;min-width:0">
+          <b id="shareTitle">Геолокация не передаётся</b>
+          <div class="note" id="shareNote" style="margin:0">Нажмите, чтобы семья вас видела</div>
+        </div>
+        <button class="pri" id="shareBtn" style="flex:none">Включить</button>
+      </div>
+
+      <!-- Карта с кнопкой SOS -->
+      <div class="map-wrap">
+        <div id="map"></div>
+        <button class="sos-fab" id="sosMap" aria-label="Отправить SOS">SOS</button>
+      </div>
+
+      <!-- Карточка выбранного участника (как профиль в Telegram) -->
+      <div class="card detail" id="detail" hidden>
+        <div class="head">
+          <button class="round x" id="dClose" aria-label="Закрыть"><svg class="ic"><use href="#i-x"/></svg></button>
+          <span id="dAv"></span>
+          <b id="dName"></b>
+          <div class="note" id="dSeen"></div>
+        </div>
+
+        <div class="acts" id="acts">
+          <a class="wa" id="dWa" target="_blank" rel="noopener"><svg class="ic"><use href="#i-wa"/></svg>WhatsApp</a>
+          <button id="dChat"><svg class="ic"><use href="#i-chat"/></svg>Чат</button>
+          <button id="rFoot"><svg class="ic"><use href="#i-walk"/></svg>Пешком</button>
+          <button id="rCar"><svg class="ic"><use href="#i-car"/></svg>На машине</button>
+        </div>
+
+        <div class="info">
+          <div class="it"><div id="dPhone"></div><span>WhatsApp</span></div>
+          <div class="it"><div id="dAddr"></div><span>Адрес</span></div>
+          <div class="it" id="dDistRow" hidden><div id="dDist"></div><span>Расстояние</span></div>
+          <div class="it" id="dBatRow" hidden><div id="dBat"></div><span>Батарея</span></div>
+        </div>
+
+        <div class="routebox" id="routeBox">
+          <div class="rinfo" id="dRoute" hidden></div>
+          <div class="row links">
+            <a class="btn" id="yaLink" target="_blank" rel="noopener"><svg class="ic"><use href="#i-external"/></svg>Яндекс Карты</a>
+            <a class="btn" id="gLink" target="_blank" rel="noopener"><svg class="ic"><use href="#i-external"/></svg>Google Карты</a>
+          </div>
+          <button class="ghost" id="rClear" style="width:100%;margin-top:8px" hidden>Убрать маршрут</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ---------- Раздел «Чат» ---------- -->
+    <section class="view" id="view-chat" hidden>
+      <div class="chat-note"><svg class="ic"><use href="#i-lock"/></svg>Сообщения видят только члены семьи. Хранятся 7 дней.</div>
+      <div class="msgs" id="msgs"></div>
+
+      <!-- Поле ввода — прилипает над нижней панелью -->
+      <div class="composer" id="composer">
+        <div class="quick" id="quick"></div>
+        <div class="crow">
+          <button class="round" id="locBtn" aria-label="Отправить моё местоположение" title="Отправить моё местоположение"><svg class="ic"><use href="#i-locate"/></svg></button>
+          <textarea id="msgInput" rows="1" maxlength="2000" placeholder="Сообщение" enterkeyhint="send"></textarea>
+          <button class="round sos" id="sosBtn" aria-label="Отправить SOS" title="SOS"><svg class="ic"><use href="#i-sos"/></svg></button>
+          <button class="round send" id="sendBtn" aria-label="Отправить"><svg class="ic"><use href="#i-send"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ---------- Раздел «Семья» ---------- -->
+    <section class="view" id="view-family" hidden>
+      <div class="card">
+        <input id="search" class="search" type="search" placeholder="Поиск: имя или номер WhatsApp" autocomplete="off" enterkeyhint="search">
+        <ul class="list" id="list"></ul>
+      </div>
+      <button class="pri with-ic" id="copy"><svg class="ic"><use href="#i-invite"/></svg>Пригласить родных</button>
+    </section>
+
+
+    <!-- ---------- Раздел «Профиль» ---------- -->
+    <section class="view" id="view-me" hidden>
+      <!-- Мой профиль -->
+      <div class="card">
+        <h2>Мой профиль</h2>
+        <div class="prof">
+          <span id="pAv"></span>
+          <div class="row">
+            <label class="btn ghost" for="photo"><svg class="ic"><use href="#i-photo"/></svg>Фото<input type="file" id="photo" accept="image/*" class="vh"></label>
+            <button class="stop" id="photoDel"><svg class="ic"><use href="#i-trash"/></svg>Удалить</button>
+          </div>
+        </div>
+        <input id="pName" placeholder="Ваше имя" maxlength="24" autocomplete="given-name" style="margin-top:14px">
+        <input id="pPhone" type="tel" inputmode="tel" placeholder="Номер WhatsApp с кодом страны, +996…" maxlength="22" autocomplete="tel" style="margin-top:8px">
+        <button class="pri" id="pSave" style="width:100%;margin-top:12px">Сохранить</button>
+        <p class="note">Фото, имя и номер видят только члены семьи. По номеру родные найдут вас и напишут в WhatsApp.</p>
+      </div>
+
+      <!-- Скачать приложение (видно только в браузере) -->
+      <div class="card get-app install" hidden>
+        <img src="icons/icon-192.png" alt="">
+        <div><b>Приложение «Орунбековы»</b><span class="note">Иконка на экране, без адресной строки, уведомления</span></div>
+        <button class="pri with-ic"><svg class="ic"><use href="#i-download"/></svg>Скачать</button>
+      </div>
+
+      <!-- Оформление -->
+      <div class="card">
+        <h2>Оформление</h2>
+        <div class="seg" id="themeSeg">
+          <button data-mode="auto"><svg class="ic"><use href="#i-auto"/></svg>Авто</button>
+          <button data-mode="light"><svg class="ic"><use href="#i-sun"/></svg>Светлая</button>
+          <button data-mode="dark"><svg class="ic"><use href="#i-moon"/></svg>Тёмная</button>
+        </div>
+        <p class="note">«Авто» — как в настройках телефона.</p>
+      </div>
+
+      <!-- Уведомления -->
+      <div class="card">
+        <h2>Уведомления</h2>
+        <div class="set-row">
+          <label for="radius">Радиус «рядом»</label>
+          <select id="radius">
+            <option value="100">100 м</option>
+            <option value="200" selected>200 м</option>
+            <option value="300">300 м</option>
+            <option value="500">500 м</option>
+            <option value="1000">1 км</option>
+          </select>
+        </div>
+        <label class="ck" style="margin-top:14px"><input type="checkbox" id="allPairs"> Уведомлять, когда любые двое из семьи рядом (не только со мной)</label>
+        <div class="row" style="margin-top:14px">
+          <button class="ghost with-ic" id="notifBtn"><svg class="ic"><use href="#i-bell"/></svg>Разрешить</button>
+          <button id="testBtn">Проверить</button>
+        </div>
+        <p class="note">Уведомления приходят, пока приложение открыто: пока включена передача, экран не гаснет. На iPhone откройте приложение с экрана «Домой».</p>
+      </div>
+
+      <!-- Код семьи -->
+      <div class="card">
+        <h2>Код семьи</h2>
+        <div class="code" id="codeShow"></div>
+        <p class="note">Чтобы показать адрес и построить маршрут, координаты (без имён и номеров) отправляются в открытые сервисы OpenStreetMap.</p>
+        <button class="stop with-ic" id="leave" style="width:100%;margin-top:12px"><svg class="ic"><use href="#i-logout"/></svg>Выйти из семьи</button>
+      </div>
+    </section>
+  </div>
+
+
+  <!-- ============ Подсказка «как установить» ============ -->
+  <div class="card dialog sheet" id="installSheet" hidden>
+    <button class="round x" id="installClose" aria-label="Закрыть"><svg class="ic"><use href="#i-x"/></svg></button>
+    <img src="icons/icon-192.png" alt="" class="sheet-icon">
+    <b id="installTitle">Установка приложения</b>
+    <ol class="steps" id="installSteps"></ol>
+  </div>
+
+
+  <!-- ============ Всплывающее окно ============ -->
+  <div class="card dialog" id="dialog" hidden>
+    <p id="dialogText" style="margin:0 0 14px"></p>
+    <div class="row">
+      <button id="dialogNo">Отмена</button>
+      <button class="stop" id="dialogYes">Да</button>
+    </div>
+  </div>
+
+</main>
+
+
+<!-- ============ Нижняя панель-островок ============ -->
+<nav class="tabbar" id="tabbar" hidden>
+  <span class="ind" aria-hidden="true"></span>
+  <button data-tab="map"><svg class="ic"><use href="#i-map"/></svg><span>Карта</span></button>
+  <button data-tab="chat"><svg class="ic"><use href="#i-chat"/></svg><span>Чат</span><b class="badge" id="chatBadge" hidden></b></button>
+  <button data-tab="family"><svg class="ic"><use href="#i-users"/></svg><span>Семья</span></button>
+  <button data-tab="me"><svg class="ic"><use href="#i-user"/></svg><span>Профиль</span></button>
+</nav>
+
+
+<!-- Библиотеки: карта и связь (MQTT) -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" crossorigin></script>
+
+<!-- Код приложения. Порядок важен: сначала настройки и помощники, в конце — запуск. -->
+<script src="js/config.js"></script>    <!-- настройки, состояние приложения -->
+<script src="js/utils.js"></script>     <!-- мелкие помощники: расстояние, форматирование, иконки -->
+<script src="js/theme.js"></script>     <!-- светлая / тёмная тема -->
+<script src="js/crypto.js"></script>    <!-- шифрование кодом семьи -->
+<script src="js/network.js"></script>   <!-- связь с семьёй через MQTT -->
+<script src="js/location.js"></script>  <!-- передача геолокации и заряда батареи -->
+<script src="js/profile.js"></script>   <!-- фото, имя, номер WhatsApp -->
+<script src="js/address.js"></script>   <!-- адрес по координатам -->
+<script src="js/route.js"></script>     <!-- маршрут до члена семьи -->
+<script src="js/chat.js"></script>      <!-- семейный чат, SOS -->
+<script src="js/ui.js"></script>        <!-- список, карта, карточка, уведомления -->
+<script src="js/tabs.js"></script>      <!-- разделы и нижняя панель -->
+<script src="js/install.js"></script>   <!-- кнопка «Скачать приложение» -->
+<script src="js/main.js"></script>      <!-- вход в семью, кнопки, запуск -->
+</body>
+</html>

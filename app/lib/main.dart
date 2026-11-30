@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'core/config.dart';
 import 'core/store.dart';
+import 'core/web_bridge.dart';
 import 'state/app_state.dart';
 import 'ui/home.dart';
 import 'ui/setup_screen.dart';
@@ -13,6 +14,7 @@ import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
 Future<void> main() async {
+  configureUrls(); // в браузере: адреса без «#/» — решётка только для кода семьи
   WidgetsFlutterBinding.ensureInitialized();
   // Шифрование на Android — нативное и быстрое (пакет cryptography_flutter подключается сам)
   await Store.init();

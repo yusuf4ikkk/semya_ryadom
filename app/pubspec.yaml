@@ -51,6 +51,9 @@ dependencies:
   wakelock_plus: ^1.8.0
   google_fonts: ^6.3.3
   typed_data: ^1.4.0
+  web: ^1.1.2
+  flutter_web_plugins:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:

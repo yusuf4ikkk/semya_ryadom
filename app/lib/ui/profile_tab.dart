@@ -137,7 +137,20 @@ class _ProfileTabState extends State<ProfileTab> {
               onChanged: s.setAllPairs,
               title: const Text('Уведомлять, когда любые двое из семьи рядом (не только со мной)', style: TextStyle(fontSize: 15)),
             ),
-            SoftButton(icon: Icons.notifications_active_outlined, label: 'Проверить уведомление', onPressed: () => notify('Проверка', 'Так будет выглядеть уведомление')),
+            Row(children: [
+              Expanded(
+                child: SoftButton(
+                  icon: Icons.notifications_active_outlined,
+                  label: 'Разрешить',
+                  onPressed: () async {
+                    final ok = await askNotifications();
+                    s.toast(ok ? 'Уведомления включены' : 'Уведомления запрещены. Включите их в настройках браузера или телефона.');
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: SoftButton(label: 'Проверить', onPressed: () => notify('Проверка', 'Так будет выглядеть уведомление'))),
+            ]),
             const SizedBox(height: 8),
             Text('Пока включена передача геолокации, она идёт и в свёрнутом приложении — об этом напоминает уведомление.',
                 style: TextStyle(color: p.mute, fontSize: 13)),

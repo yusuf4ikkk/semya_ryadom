@@ -1,46 +1,56 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
+  <!-- Путь сайта: заменяется значением --base-href при сборке -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Орунбековы — семья рядом">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Орунбековы — семья рядом: карта, чат, маршрут и SOS">
+  <meta name="theme-color" content="#2AABEE">
 
-  <!-- iOS meta tags & icons -->
+  <!-- Установка на экран «Домой» (iPhone и Android) -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Орунбековы">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>Орунбековы</title>
   <link rel="manifest" href="manifest.json">
+  <title>Орунбековы</title>
+
+  <!-- Заставка, пока загружается приложение (несколько мегабайт при первом открытии) -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #eef3f9; }
+    @media (prefers-color-scheme: dark) { html, body { background: #0a1119; } }
+    #splash {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      background: linear-gradient(135deg, #3ec3ff, #2aabee 45%, #2482e5);
+      color: #fff; font: 600 20px system-ui, -apple-system, "Segoe UI", sans-serif;
+      transition: opacity .35s;
+    }
+    #splash img { width: 96px; height: 96px; border-radius: 28px; box-shadow: 0 14px 30px rgba(0, 40, 90, .35); animation: float 2.4s ease-in-out infinite; }
+    #splash small { font-weight: 400; font-size: 14px; opacity: .85; }
+    @keyframes float { 50% { transform: translateY(-8px); } }
+    @media (prefers-reduced-motion: reduce) { #splash img { animation: none; } }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="splash">
+    <img src="icons/Icon-192.png" alt="">
+    <div>Орунбековы</div>
+    <small>Загрузка…</small>
+  </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <script>
+    // Убрать заставку, когда приложение нарисовало первый кадр
+    window.addEventListener('flutter-first-frame', function () {
+      var s = document.getElementById('splash');
+      if (!s) return;
+      s.style.opacity = '0';
+      setTimeout(function () { s.remove(); }, 400);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

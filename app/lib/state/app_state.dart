@@ -20,6 +20,7 @@ import '../core/models.dart';
 import '../core/mqtt_factory.dart';
 import '../core/store.dart';
 import '../core/util.dart';
+import '../core/web_bridge.dart';
 import '../services/device.dart';
 import '../services/geo.dart';
 
@@ -46,6 +47,7 @@ class AppState extends ChangeNotifier {
 
   /* ---------- Семья и связь ---------- */
   String? code;
+  String? linkCode; // код из ссылки-приглашения (…#ABCD-EFGH-JKLM), пока не вошли
   FamilyCrypto? _fc;
   String? get base => _fc?.topic;
   final List<MqttClient> _clients = [];
@@ -105,6 +107,13 @@ class AppState extends ChangeNotifier {
   /* =================================================================== */
 
   Future<void> init() async {
+    // В браузере: один раз перенести данные старой HTML-версии сайта (имя, номер, фото, код семьи)
+    if (kIsWeb && Store.get('id') == null) {
+      for (final e in legacyProfile().entries) {
+        await Store.set(e.key, e.value);
+      }
+    }
+
     myId = Store.get('id') ?? rid(9);
     await Store.set('id', myId);
     myName = Store.get('name') ?? '';
@@ -130,8 +139,16 @@ class AppState extends ChangeNotifier {
     // Раз в 20 секунд: «N мин назад», «рядом», перестроить маршрут, адреса
     _tick = Timer.periodic(const Duration(seconds: 20), (_) => _dirty());
 
+    // Вход: по ссылке-приглашению или в сохранённую семью
+    final link = norm(Uri.decodeComponent(linkHash().replaceFirst('#', '')));
+    linkCode = link.length >= 8 ? link : null;
     final saved = Store.get('code');
-    if (saved != null && myName.isNotEmpty) await enter(saved);
+    if (linkCode != null && myName.isNotEmpty) {
+      await enter(linkCode!);
+    } else if (saved != null && myName.isNotEmpty) {
+      await enter(saved);
+    }
+    notifyListeners();
   }
 
   @override
@@ -192,7 +209,9 @@ class AppState extends ChangeNotifier {
     final c = norm(familyCode);
     if (c.length < 8) return;
     code = c;
+    linkCode = null;
     await Store.set('code', c);
+    setLinkCode(pretty(c)); // в браузере: код в адресной строке, как раньше
     _fc = await FamilyCrypto.fromCode(c);
 
     // Сбросить всё, что относилось к прошлой семье
@@ -246,6 +265,7 @@ class AppState extends ChangeNotifier {
     _clearRoute();
     await Store.set('code', null);
     await Store.set('sharing', '0');
+    setLinkCode('');
     notifyListeners();
   }
 
@@ -878,7 +898,8 @@ class AppState extends ChangeNotifier {
   /// Ссылка-приглашение
   String inviteText() {
     final c = pretty(code ?? '');
-    final link = siteUrl.isNotEmpty ? '\nСайт: $siteUrl#$c' : '';
+    final site = kIsWeb ? pageUrl() : siteUrl; // в браузере — адрес этого же сайта
+    final link = site.isNotEmpty ? '\nОткрыть: $site#$c' : '';
     return 'Присоединяйся к нашей семье в приложении «$appName».\nКод семьи: $c$link';
   }
 }

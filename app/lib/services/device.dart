@@ -121,16 +121,31 @@ final _notes = FlutterLocalNotificationsPlugin();
 bool _notesReady = false;
 
 Future<void> initNotifications() async {
-  if (kIsWeb) return;
   try {
     await _notes.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        web: WebInitializationSettings(),
+      ),
     );
-    await _notes
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
     _notesReady = true;
+    // В браузере разрешение спрашиваем только по нажатию кнопки (иначе браузер откажет сам)
+    if (!kIsWeb) await askNotifications();
   } catch (_) {}
+}
+
+/// Попросить разрешение на уведомления. true — разрешено.
+Future<bool> askNotifications() async {
+  try {
+    if (kIsWeb) {
+      return await _notes.resolvePlatformSpecificImplementation<WebFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission() ??
+          false;
+    }
+    return await _notes.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission() ??
+        false;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Уведомление + вибрация
@@ -152,6 +167,7 @@ Future<void> notify(String title, String body, {bool urgent = false}) async {
           importance: urgent ? Importance.max : Importance.high,
           priority: urgent ? Priority.max : Priority.high,
         ),
+        web: const WebNotificationDetails(),
       ),
     );
   } catch (_) {}
