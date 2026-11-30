@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Связь с семьёй, карта, адреса и маршруты -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Геолокация; FOREGROUND_SERVICE_LOCATION — передача и в свёрнутом приложении (с постоянным уведомлением) -->
@@ -6,6 +7,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <!-- Фоновая служба: на связи с семьёй и уведомления, даже когда приложение закрыто -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
+    <!-- Служба снова запускается после перезагрузки телефона -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Уведомления: «рядом», сообщения, SOS -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
@@ -41,6 +46,12 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Фоновая служба «на связи с семьёй» (lib/background/service.dart) -->
+        <service
+            android:name="id.flutter.flutter_background_service.BackgroundService"
+            android:foregroundServiceType="location|remoteMessaging"
+            android:exported="false"
+            tools:replace="android:foregroundServiceType,android:exported" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

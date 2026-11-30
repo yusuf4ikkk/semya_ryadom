@@ -68,6 +68,30 @@ class Member {
       };
 }
 
+/// Место семьи: «Дом», «Школа»… (топик `<base>/p/<id>`). Уведомления о приходе и уходе.
+class Place {
+  Place({required this.id, required this.name, required this.lat, required this.lng, required this.r, required this.by, required this.ts});
+
+  final String id, name, by;
+  final double lat, lng;
+  final int r; // радиус, м
+  final int ts;
+
+  static final _idRe = RegExp(r'^[A-Z0-9]{6,24}$');
+
+  /// Из недоверенного JSON (null — неправильные данные)
+  static Place? parse(Map<String, dynamic> m) {
+    final id = m['id'], name = m['name'], by = m['by'], ts = m['ts'], r = m['r'];
+    final lat = (m['lat'] as num?)?.toDouble(), lng = (m['lng'] as num?)?.toDouble();
+    if (id is! String || !_idRe.hasMatch(id) || by is! String || ts is! num || r is! num) return null;
+    if (name is! String || name.trim().isEmpty || !validPos(lat, lng) || r < 50 || r > 5000) return null;
+    final n = name.trim();
+    return Place(id: id, name: n.length > 24 ? n.substring(0, 24) : n, lat: lat!, lng: lng!, r: r.round(), by: by, ts: ts.toInt());
+  }
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'lat': lat, 'lng': lng, 'r': r, 'by': by, 'ts': ts};
+}
+
 /// Сообщение чата (топик `<base>/c/<автор>/<id>`). type: text | loc | sos
 class ChatMsg {
   ChatMsg({

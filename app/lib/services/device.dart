@@ -120,7 +120,7 @@ Uint8List? avatarBytes(String dataUrl) {
 final _notes = FlutterLocalNotificationsPlugin();
 bool _notesReady = false;
 
-Future<void> initNotifications() async {
+Future<void> initNotifications({bool askPermission = true}) async {
   try {
     await _notes.initialize(
       settings: const InitializationSettings(
@@ -130,7 +130,7 @@ Future<void> initNotifications() async {
     );
     _notesReady = true;
     // В браузере разрешение спрашиваем только по нажатию кнопки (иначе браузер откажет сам)
-    if (!kIsWeb) await askNotifications();
+    if (!kIsWeb && askPermission) await askNotifications();
   } catch (_) {}
 }
 

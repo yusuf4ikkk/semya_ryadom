@@ -26,7 +26,19 @@ class Palette extends ThemeExtension<Palette> {
     required this.blobs,
   });
 
-  final Color bg, ink, mute, line, glass, glassHi, glassLine, field, bubble, acc, sel, soft, soft2;
+  final Color bg,
+      ink,
+      mute,
+      line,
+      glass,
+      glassHi,
+      glassLine,
+      field,
+      bubble,
+      acc,
+      sel,
+      soft,
+      soft2;
   final List<Color> grad, blobs;
 
   static const ok = Color(0xFF3FB24B);
@@ -70,13 +82,18 @@ class Palette extends ThemeExtension<Palette> {
     blobs: [Color(0xFF1B4F80), Color(0xFF3A2C74), Color(0xFF0D5A5A)],
   );
 
-  LinearGradient get gradient => LinearGradient(colors: grad, begin: Alignment.topLeft, end: Alignment.bottomRight);
+  LinearGradient get gradient => LinearGradient(
+    colors: grad,
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
 
   @override
   Palette copyWith() => this;
 
   @override
-  Palette lerp(ThemeExtension<Palette>? other, double t) => t < .5 ? this : (other as Palette? ?? this);
+  Palette lerp(ThemeExtension<Palette>? other, double t) =>
+      t < .5 ? this : (other as Palette? ?? this);
 }
 
 extension PaletteX on BuildContext {
@@ -88,20 +105,34 @@ ThemeData buildTheme(Brightness b) {
   final base = ThemeData(
     useMaterial3: true,
     brightness: b,
-    colorScheme: ColorScheme.fromSeed(seedColor: p.acc, brightness: b, primary: p.acc),
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: p.acc,
+      brightness: b,
+      primary: p.acc,
+    ),
     scaffoldBackgroundColor: p.bg,
   );
   return base.copyWith(
     extensions: [p],
-    textTheme: GoogleFonts.onestTextTheme(base.textTheme).apply(bodyColor: p.ink, displayColor: p.ink),
+    textTheme: GoogleFonts.onestTextTheme(base.textTheme)
+        .apply(bodyColor: p.ink, displayColor: p.ink),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.field,
       hintStyle: TextStyle(color: p.mute),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.acc, width: 2)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: p.acc, width: 2),
+      ),
     ),
-    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
   );
 }
