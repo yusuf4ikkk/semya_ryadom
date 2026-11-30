@@ -41,7 +41,7 @@ function connect() {
 function netUI() {
   const n = clients.filter(c => c.connected).length;
   $('netDot').classList.toggle('on', n > 0);
-  $('netText').textContent = n ? 'на связи' : 'нет связи';
+  $('netText').textContent = $('netState').title = n ? 'на связи' : 'нет связи';
 }
 
 

@@ -98,6 +98,7 @@ function renderList(mine, R) {
 
     const status = document.createElement('small');
     status.textContent = statusText(m) + (m.phone ? ' · ' + fmtPhone(m.phone) : '');
+    if (isActive(m)) status.className = 'on';     // свежие данные — голубым, как «в сети»
     nm.append(status);
 
     const at = addrText(m.id);
@@ -117,7 +118,12 @@ function renderList(mine, R) {
       if (x <= R) li.classList.add('near');
     }
 
-    li.append(avatarEl(m), nm, d);
+    // Аватарка с зелёной точкой «в сети», если участник сейчас делится местом
+    const avw = document.createElement('span');
+    avw.className = 'avw' + (isActive(m) ? ' live' : '');
+    avw.append(avatarEl(m));
+
+    li.append(avw, nm, d);
     list.append(li);
   }
 }
@@ -153,9 +159,12 @@ function renderMarkers(active) {
     if (mk._sig !== sig) {
       mk._sig = sig;
       const el = avatarEl(m);
-      el.style.cssText += `;width:40px;height:40px;border:3px solid ${m.id === selected ? '#7b1e3a' : '#fff'};`
-        + 'box-shadow:0 4px 12px #0006;font:700 15px Onest,sans-serif';
-      mk.setIcon(L.divIcon({ className: '', iconSize: [40, 40], iconAnchor: [20, 20], html: el }));
+      const sel = m.id === selected;
+      const size = sel ? 48 : 42;
+      el.style.cssText += `;width:${size}px;height:${size}px;border:3px solid ${sel ? cssVar('--acc') : '#fff'};`
+        + `box-shadow:0 4px 14px #0005${sel ? ',0 0 0 6px ' + cssVar('--soft2') : ''};font:600 16px Onest,sans-serif`;
+      mk.setIcon(L.divIcon({ className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2], html: el }));
+      mk.setZIndexOffset(sel ? 1000 : 0);   // выбранный — поверх остальных
       // Подсказку передаём элементом с textContent: строку Leaflet вставил бы как HTML (опасно)
       const tip = document.createElement('span');
       tip.textContent = m.name + (m.id === me.id ? ' (вы)' : '');
@@ -212,7 +221,7 @@ function renderDetail() {
   } else {
     phone.textContent = self ? 'не указан — добавьте в «Мой профиль»' : 'не указан';
   }
-  $('dWaRow').hidden = !m.phone || self;
+  $('dWa').hidden = !m.phone || self;
   $('dWa').href = m.phone ? 'https://wa.me/' + m.phone : '#';
 
   // Адрес
@@ -229,6 +238,8 @@ function renderDetail() {
   // Маршрут — только к другому участнику с известным местом
   const canRoute = !!p && !self;
   $('routeBox').hidden = !canRoute;
+  $('rFoot').hidden = $('rCar').hidden = !canRoute;
+  $('acts').hidden = !canRoute && $('dWa').hidden;   // нет ни одной кнопки — прячем ряд
   if (!canRoute) return;
 
   const mine = route && route.id === id;
@@ -286,7 +297,7 @@ async function notify(title, body, tag) {
   try {
     const reg = swReg || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
     if (reg) {
-      await reg.showNotification(title, { body, tag, icon: 'icon.svg', badge: 'icon.svg', renotify: true, vibrate: [250, 120, 250] });
+      await reg.showNotification(title, { body, tag, icon: 'icons/icon-192.png', badge: 'icons/favicon-32.png', renotify: true, vibrate: [250, 120, 250] });
     } else {
       new Notification(title, { body, tag });
     }

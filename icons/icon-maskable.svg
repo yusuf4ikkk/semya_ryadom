@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Иконка «Семья рядом»: метка геолокации с сердцем на голубом градиенте -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3ec3ff"/>
+      <stop offset="1" stop-color="#1f86e0"/>
+    </linearGradient>
+    <linearGradient id="heart" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3ab7fb"/>
+      <stop offset="1" stop-color="#2280e0"/>
+    </linearGradient>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#0a3d78" flood-opacity=".35"/>
+    </filter>
+  </defs>
+
+  <!-- фон -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- мягкий блик сверху -->
+  <ellipse cx="256" cy="20" rx="380" ry="200" fill="#fff" opacity=".10"/>
+  <!-- всё содержимое — в безопасной зоне 80%: система может обрезать края -->
+  <g transform="translate(256 256) scale(.8) translate(-256 -256)">
+  <!-- пунктирная орбита: «родные вокруг» -->
+  <circle cx="256" cy="262" r="188" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 30"/>
+  <circle cx="92" cy="170" r="16" fill="#fff" opacity=".9"/>
+  <circle cx="426" cy="338" r="12" fill="#fff" opacity=".75"/>
+
+  <!-- метка -->
+  <path filter="url(#sh)" fill="#fff"
+        d="M256 430c-6 0-11-3-14-8-30-44-114-129-114-198 0-71 57-128 128-128s128 57 128 128c0 69-84 154-114 198-3 5-8 8-14 8z"/>
+  <!-- сердце внутри метки -->
+  <path fill="url(#heart)"
+        d="M256 284c-4 0-7-1-10-4-28-22-60-46-60-80 0-22 17-38 37-38 14 0 26 7 33 19 7-12 19-19 33-19 20 0 37 16 37 38 0 34-32 58-60 80-3 3-6 4-10 4z"/>
+  </g>
+</svg>

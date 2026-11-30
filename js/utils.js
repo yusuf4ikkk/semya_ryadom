@@ -5,8 +5,11 @@
 
 /* ---------- Строки и коды ---------- */
 
-// Цвет кружка участника — всегда один и тот же для одного id
-const colorOf = id => COLORS[[...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % COLORS.length];
+// Градиент кружка участника — всегда один и тот же для одного id
+function colorOf(id) {
+  const [top, bottom] = COLORS[[...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % COLORS.length];
+  return `linear-gradient(180deg, ${top}, ${bottom})`;
+}
 
 // Код семьи: только заглавные буквы и цифры
 const norm = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
