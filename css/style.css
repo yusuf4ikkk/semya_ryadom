@@ -1,0 +1,298 @@
+/* ==========================================================================
+   Семья рядом — стили
+   Главный цвет — бургунди (#7b1e3a). Все цвета заданы переменными в :root,
+   тёмная тема переопределяет их ниже.
+   ========================================================================== */
+
+
+/* ---------- 1. Цвета и общие переменные ---------- */
+:root {
+  --bg:    #faf6f7;      /* фон страницы */
+  --card:  #ffffff;      /* фон карточек */
+  --ink:   #26161c;      /* основной текст */
+  --mute:  #735f66;      /* второстепенный текст */
+  --line:  #eee2e6;      /* рамки */
+
+  --acc:   #7b1e3a;      /* бургунди — главный цвет */
+  --acc2:  #a3324f;      /* светлее, для градиентов */
+  --accd:  #5a1229;      /* темнее, для градиентов */
+  --soft:  #7b1e3a12;    /* очень лёгкая заливка бургунди */
+  --soft2: #7b1e3a22;    /* лёгкая заливка бургунди */
+
+  --near:  #d9822b;      /* «рядом» — янтарный */
+  --ok:    #2e8b57;      /* «на связи» — зелёный */
+  --route: #3d5afe;      /* линия маршрута */
+  --wa:    #1fa855;      /* WhatsApp */
+
+  --sh: 0 1px 2px #3a0d1c0d, 0 10px 30px #3a0d1c12;   /* тень карточек */
+  --r:  22px;                                          /* скругление карточек */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:    #130c0f;
+    --card:  #1e1418;
+    --ink:   #f5eaee;
+    --mute:  #b79ea7;
+    --line:  #33232a;
+    --acc:   #c9567a;
+    --soft:  #b8466a1c;
+    --soft2: #b8466a33;
+    --route: #7d93ff;
+    --sh: 0 1px 2px #0006, 0 10px 30px #0005;
+  }
+}
+
+
+/* ---------- 2. Основа страницы ---------- */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 Onest, system-ui, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* мягкое бургунди-свечение в верхних углах */
+  background-image:
+    radial-gradient(900px 420px at 100% -10%, var(--soft2), transparent 60%),
+    radial-gradient(700px 380px at -10% 0%, var(--soft), transparent 60%);
+  background-repeat: no-repeat;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 16px 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);   /* колонка не шире экрана */
+  gap: 14px;
+}
+main > * { min-width: 0; }
+
+[hidden] { display: none !important; }
+
+/* Визуально скрытый элемент (например, поле выбора файла внутри кнопки) */
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+
+
+/* ---------- 3. Шапка ---------- */
+.top { display: flex; align-items: center; gap: 12px; padding: 6px 2px; }
+.logo { width: 42px; height: 42px; border-radius: 14px; flex: none; box-shadow: 0 6px 18px #7b1e3a40; }
+
+h1 { font-size: 22px; margin: 0; letter-spacing: -.02em; line-height: 1.1; }
+h1 span { display: block; font-size: 13px; font-weight: 500; color: var(--mute); letter-spacing: 0; margin-top: 3px; }
+
+/* Значок «на связи / нет связи» */
+.pill {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 7px;
+  font-size: 13px; font-weight: 600; color: var(--mute); white-space: nowrap;
+  background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; box-shadow: var(--sh);
+}
+.net { width: 8px; height: 8px; border-radius: 50%; background: #c33; display: inline-block; }
+.net.on { background: var(--ok); }
+
+
+/* ---------- 4. Карточки и заголовки ---------- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 18px;
+  box-shadow: var(--sh);
+}
+
+h2 {
+  font-size: 12px; margin: 0 0 12px;
+  color: var(--mute); font-weight: 600;
+  text-transform: uppercase; letter-spacing: .1em;
+}
+
+.note { font-size: 13px; color: var(--mute); margin: 8px 0 0; }
+
+
+/* ---------- 5. Поля ввода и кнопки ---------- */
+input, select {
+  width: 100%; min-height: 50px;
+  border-radius: 14px; border: 1.5px solid var(--line);
+  background: var(--bg); color: var(--ink);
+  font: inherit; font-size: 16px; padding: 0 16px;
+  transition: border-color .15s, box-shadow .15s;
+}
+input:focus, select:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 4px var(--soft2); }
+input::placeholder { color: var(--mute); opacity: .8; }
+
+button, .btn {
+  min-height: 50px;
+  border-radius: 14px; border: 1.5px solid var(--line);
+  background: var(--card); color: var(--ink);
+  font: inherit; font-weight: 600; padding: 0 18px;
+  cursor: pointer;
+  transition: transform .12s, box-shadow .15s, background .15s;
+}
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; text-decoration: none; }
+button:active, .btn:active { transform: scale(.97); }
+button:focus-visible, .btn:focus-visible, li:focus-visible { outline: 3px solid var(--acc2); outline-offset: 2px; }
+
+/* Главная кнопка — бургунди-градиент */
+button.pri, .btn.pri {
+  background: linear-gradient(135deg, var(--acc2), var(--accd));
+  border-color: transparent; color: #fff;
+  box-shadow: 0 8px 20px #7b1e3a40;
+}
+/* «Выключить», «Выйти» — контурная */
+button.stop { background: var(--card); border-color: var(--acc); color: var(--acc); }
+/* Кнопка WhatsApp */
+.btn.wa { background: var(--wa); border-color: var(--wa); color: #fff; box-shadow: 0 8px 20px #1fa85533; }
+
+/* Галочка в настройках */
+label.ck { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+label.ck input { width: 22px; min-height: 22px; flex: none; accent-color: var(--acc); }
+
+/* Ряд элементов, который переносится на узком экране */
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row > * { flex: 1 1 140px; }
+
+/* Разделитель «или» */
+.or { display: flex; align-items: center; gap: 10px; margin: 12px 0; color: var(--mute); font-size: 14px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+
+/* ---------- 6. Экран входа ---------- */
+.hero {
+  position: relative; overflow: hidden;
+  margin: 0 0 16px; padding: 22px 20px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, var(--acc2), var(--accd));
+  color: #fff;
+}
+.hero::after {   /* декоративное пунктирное кольцо — как на иконке */
+  content: ""; position: absolute; right: -50px; top: -50px;
+  width: 190px; height: 190px; border-radius: 50%;
+  border: 14px dashed #ffffff26;
+}
+.hero b { position: relative; display: block; font-size: 22px; letter-spacing: -.02em; margin-bottom: 6px; }
+.hero p { position: relative; margin: 0; opacity: .9; font-size: 15px; max-width: 32ch; }
+
+
+/* ---------- 7. Передача геолокации ---------- */
+.share { display: flex; align-items: center; gap: 14px; transition: background .3s; }
+.share.on { background: linear-gradient(135deg, var(--acc2), var(--accd)); color: #fff; border-color: transparent; }
+.share.on .note { color: #ffffffcc; }
+.share.on button.stop { background: #ffffff1f; border-color: #ffffff66; color: #fff; }
+
+.dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--mute); opacity: .5; }
+.dot.on { background: #7dffb0; opacity: 1; animation: pulse 1.8s infinite; }
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 #7dffb099; }
+  100% { box-shadow: 0 0 0 14px #7dffb000; }
+}
+
+/* Оранжевая плашка «кто-то рядом» */
+.banner {
+  background: linear-gradient(135deg, #e39a3e, var(--near));
+  color: #fff; font-weight: 600;
+  border-radius: 16px; padding: 14px 16px;
+  box-shadow: 0 8px 20px #d9822b40;
+}
+
+
+/* ---------- 8. Карта ---------- */
+#map {
+  height: min(52vh, 440px);
+  border-radius: var(--r); border: 1px solid var(--line);
+  box-shadow: var(--sh);
+  z-index: 0;
+}
+
+
+/* ---------- 9. Аватарки ---------- */
+.av {
+  width: 44px; height: 44px; border-radius: 50%; flex: none; overflow: hidden;
+  display: grid; place-items: center;
+  color: #fff; font-weight: 700;
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--soft2);
+}
+.av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.av.big { width: 76px; height: 76px; font-size: 30px; box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--acc); }
+
+
+/* ---------- 10. Список участников и поиск ---------- */
+.search {
+  margin-bottom: 12px; padding-left: 44px;
+  /* иконка лупы */
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23946b78' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='9' r='6'/%3E%3Cpath d='m14 14 4 4'/%3E%3C/svg%3E") no-repeat 15px center;
+}
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.list li {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px; border-radius: 16px;
+  background: var(--bg); border: 1.5px solid transparent;
+  transition: border-color .15s, background .15s;
+}
+.list li[data-id] { cursor: pointer; }
+.list li[data-id]:hover { border-color: var(--soft2); }
+.list li.near { background: #d9822b1f; border-color: var(--near); }   /* рядом со мной */
+.list li.sel  { background: var(--soft); border-color: var(--acc); }  /* открыт в карточке */
+
+.list .nm { flex: 1; min-width: 0; font-weight: 600; }
+.list small { display: block; color: var(--mute); font-weight: 400; font-size: 13px; }
+.list small.ad { color: var(--ink); opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dist { font-weight: 700; white-space: nowrap; color: var(--acc); }
+
+
+/* ---------- 11. Карточка участника ---------- */
+.detail { padding: 0; overflow: hidden; }
+.detail .band { height: 64px; background: linear-gradient(135deg, var(--acc2), var(--accd)); }
+.detail .inner { padding: 0 18px 18px; margin-top: -38px; }
+
+.dh { display: flex; align-items: flex-start; gap: 14px; }
+.dh .who { flex: 1; min-width: 0; padding-top: 44px; }   /* имя — ниже цветной полосы */
+.dh b { display: block; font-size: 20px; letter-spacing: -.01em; overflow-wrap: anywhere; }
+button.x { flex: none; width: 40px; min-height: 40px; margin-top: 46px; padding: 0; border-radius: 50%; }
+
+/* Строки «WhatsApp / Адрес / До него» */
+.kv {
+  display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: baseline;
+  margin-top: 10px; padding: 10px 12px;
+  background: var(--bg); border-radius: 12px;
+}
+.kv > span { color: var(--mute); font-size: 13px; }
+.kv > div { font-weight: 500; overflow-wrap: anywhere; }
+.kv a { color: var(--wa); font-weight: 700; text-decoration: none; }
+
+/* Переключатель «пешком / на машине» */
+.seg { display: flex; gap: 6px; margin-top: 14px; padding: 5px; background: var(--bg); border-radius: 16px; }
+.seg > * { flex: 1; min-height: 46px; background: transparent; border-color: transparent; }
+.seg button.on { background: var(--card); border-color: var(--route); color: var(--route); box-shadow: var(--sh); }
+
+/* Итог маршрута: «2,3 км · 31 мин» */
+.rinfo {
+  margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+  background: #3d5afe14; border-left: 4px solid var(--route);
+  color: var(--ink); font-weight: 600;
+}
+
+
+/* ---------- 12. Профиль и код семьи ---------- */
+.prof { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.prof .row { flex: 1 1 220px; }
+.code { font-size: 20px; font-weight: 700; letter-spacing: .06em; color: var(--acc); white-space: nowrap; }
+
+
+/* ---------- 13. Всплывающее окно (сообщения и подтверждения) ---------- */
+.dialog {
+  position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 1000;
+  max-width: 560px; margin: auto;
+  box-shadow: 0 10px 40px #0005;
+}
+
+
+/* ---------- 14. Без анимаций для тех, кто их отключил ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .dot.on { animation: none; }
+  button:active, .btn:active { transform: none; }
+}

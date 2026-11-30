@@ -1,300 +1,192 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b4d3e">
-<title>Семья рядом</title>
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#f5f6f4;--card:#fff;--ink:#16201c;--mute:#5d6b65;--line:#e1e5e2;--acc:#1b4d3e;--near:#e0592a;--ok:#2e8b57}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1412;--card:#18201d;--ink:#e8eeeb;--mute:#93a39c;--line:#2a3430}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Onest,system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-main{max-width:720px;margin:0 auto;padding:16px;display:grid;gap:14px}
-h1{font-size:24px;margin:4px 0 0;display:flex;align-items:center;gap:10px}
-h1 small{font-size:13px;font-weight:500;color:var(--mute);margin-left:auto;display:flex;align-items:center;gap:6px}
-h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-input,select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 14px}
-button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;padding:0 16px;cursor:pointer}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
-button.stop{background:var(--near);border-color:var(--near);color:#fff}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 140px}
-.or{text-align:center;color:var(--mute);font-size:14px;margin:10px 0}
-#map{height:min(50vh,420px);border-radius:16px;border:1px solid var(--line);z-index:0}
-.share{display:flex;align-items:center;gap:12px}
-.dot{width:14px;height:14px;border-radius:50%;background:#999;flex:none}
-.dot.on{background:var(--ok);box-shadow:0 0 0 6px #2e8b5733}
-.net{width:9px;height:9px;border-radius:50%;background:#c33;display:inline-block}.net.on{background:var(--ok)}
-.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.list li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg)}
-.list li.near{background:#e0592a22;outline:2px solid var(--near)}
-.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
-.list .nm{flex:1;min-width:0}.list small{display:block;color:var(--mute)}
-.dist{font-weight:700;white-space:nowrap}
-.code{font-size:22px;font-weight:700;letter-spacing:.06em}
-.note{font-size:13px;color:var(--mute);margin:8px 0 0}
-.banner{background:var(--near);color:#fff;border-radius:14px;padding:12px 14px;font-weight:600}
-label.ck{display:flex;gap:10px;align-items:center;font-size:15px}label.ck input{width:22px;min-height:22px;flex:none}
-[hidden]{display:none!important}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#7b1e3a">
+  <title>Семья рядом</title>
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+
+  <!-- Карта Leaflet и шрифт Onest -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+
+  <!-- Наши стили -->
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <main>
-  <h1>Семья рядом <small id="netState" hidden><span class="net" id="netDot"></span><span id="netText">подключение…</span></small></h1>
 
+  <!-- ============ Шапка ============ -->
+  <header class="top">
+    <img class="logo" src="icon.svg" alt="">
+    <h1>Семья рядом<span>Родные на одной карте</span></h1>
+    <small class="pill" id="netState" hidden><span class="net" id="netDot"></span><span id="netText">подключение…</span></small>
+  </header>
+
+
+  <!-- ============ Экран входа ============ -->
   <section class="card" id="setup">
-    <h2>Вход</h2>
+    <div class="hero">
+      <b>Добро пожаловать!</b>
+      <p>Видьте родных на карте, находите их по имени или номеру WhatsApp и стройте к ним маршрут.</p>
+    </div>
+
     <input id="name" placeholder="Ваше имя (например, Мама)" maxlength="24" autocomplete="given-name">
+    <input id="phone" type="tel" inputmode="tel" placeholder="Номер WhatsApp (необязательно)" maxlength="22" autocomplete="tel" style="margin-top:8px">
+
     <div class="or">затем</div>
     <button class="pri" id="create" style="width:100%">Создать семью</button>
+
     <div class="or">или войти по коду</div>
-    <div class="row"><input id="code" placeholder="Код семьи" autocapitalize="characters" autocomplete="off"><button id="join">Войти</button></div>
-    <p class="note">Регистрация не нужна. Координаты шифруются на телефоне кодом семьи: прочитать их может только тот, кто знает код. Каждый сам решает, делиться ли местоположением.</p>
+    <div class="row">
+      <input id="code" placeholder="Код семьи" autocapitalize="characters" autocomplete="off">
+      <button id="join">Войти</button>
+    </div>
+
+    <p class="note">Регистрация не нужна. Координаты, фото и номер шифруются на телефоне кодом семьи: прочитать их может только тот, кто знает код. Каждый сам решает, делиться ли местоположением.</p>
   </section>
 
+
+  <!-- ============ Основной экран (после входа) ============ -->
   <div id="app" hidden>
+
+    <!-- Плашка «кто-то рядом» -->
     <div class="banner" id="banner" hidden></div>
-    <section class="card share" style="margin-top:14px">
+
+    <!-- Включить / выключить передачу геолокации -->
+    <section class="card share" id="shareCard" style="margin-top:14px">
       <span class="dot" id="dot"></span>
-      <div style="flex:1"><b id="shareTitle">Геолокация не передаётся</b><div class="note" id="shareNote" style="margin:0">Нажмите, чтобы семья вас видела</div></div>
+      <div style="flex:1">
+        <b id="shareTitle">Геолокация не передаётся</b>
+        <div class="note" id="shareNote" style="margin:0">Нажмите, чтобы семья вас видела</div>
+      </div>
       <button class="pri" id="shareBtn">Включить</button>
     </section>
+
+    <!-- Карта -->
     <div id="map" style="margin-top:14px"></div>
+
+    <!-- Карточка выбранного участника: фото, WhatsApp, адрес, маршрут -->
+    <section class="card detail" id="detail" hidden style="margin-top:14px">
+      <div class="band"></div>
+      <div class="inner">
+        <div class="dh">
+          <span id="dAv"></span>
+          <div class="who">
+            <b id="dName"></b>
+            <div class="note" id="dSeen" style="margin:0"></div>
+          </div>
+          <button class="x" id="dClose" aria-label="Закрыть">✕</button>
+        </div>
+
+        <div class="kv"><span>WhatsApp</span><div id="dPhone"></div></div>
+        <div class="kv"><span>Адрес</span><div id="dAddr"></div></div>
+        <div class="kv" id="dDistRow" hidden><span>До него</span><div id="dDist"></div></div>
+
+        <div class="row" id="dWaRow" style="margin-top:12px" hidden>
+          <a class="btn wa" id="dWa" target="_blank" rel="noopener">Написать в WhatsApp</a>
+        </div>
+
+        <div id="routeBox">
+          <div class="seg">
+            <button id="rFoot">🚶 Пешком</button>
+            <button id="rCar">🚗 На машине</button>
+          </div>
+          <div class="rinfo" id="dRoute" hidden></div>
+          <div class="row" style="margin-top:10px">
+            <a class="btn" id="yaLink" target="_blank" rel="noopener">Яндекс Карты</a>
+            <a class="btn" id="gLink" target="_blank" rel="noopener">Google Карты</a>
+          </div>
+          <button id="rClear" style="width:100%;margin-top:8px" hidden>Убрать маршрут</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Список участников с поиском -->
     <section class="card" style="margin-top:14px">
       <h2>Участники</h2>
+      <input id="search" class="search" type="search" placeholder="Имя или номер WhatsApp" autocomplete="off" enterkeyhint="search">
       <ul class="list" id="list"></ul>
     </section>
+
+    <!-- Мой профиль: фото, имя, номер -->
+    <section class="card" style="margin-top:14px">
+      <h2>Мой профиль</h2>
+      <div class="prof">
+        <span id="pAv"></span>
+        <div class="row">
+          <label class="btn" for="photo">Выбрать фото<input type="file" id="photo" accept="image/*" class="vh"></label>
+          <button id="photoDel">Удалить фото</button>
+        </div>
+      </div>
+      <input id="pName" placeholder="Ваше имя" maxlength="24" autocomplete="given-name" style="margin-top:14px">
+      <input id="pPhone" type="tel" inputmode="tel" placeholder="Номер WhatsApp с кодом страны, +996…" maxlength="22" autocomplete="tel" style="margin-top:8px">
+      <button class="pri" id="pSave" style="width:100%;margin-top:10px">Сохранить</button>
+      <p class="note">Фото, имя и номер видят только члены вашей семьи. По номеру родные смогут найти вас и написать в WhatsApp.</p>
+    </section>
+
+    <!-- Настройки уведомлений -->
     <section class="card" style="margin-top:14px">
       <h2>Настройки</h2>
-      <div class="row"><label for="radius" style="flex:0 0 auto">Радиус уведомления</label>
-        <select id="radius"><option value="100">100 м</option><option value="200" selected>200 м</option><option value="300">300 м</option><option value="500">500 м</option><option value="1000">1 км</option></select></div>
+      <div class="row">
+        <label for="radius" style="flex:0 0 auto">Радиус уведомления</label>
+        <select id="radius">
+          <option value="100">100 м</option>
+          <option value="200" selected>200 м</option>
+          <option value="300">300 м</option>
+          <option value="500">500 м</option>
+          <option value="1000">1 км</option>
+        </select>
+      </div>
       <label class="ck" style="margin-top:12px"><input type="checkbox" id="allPairs"> Уведомлять, когда любые двое из семьи рядом (не только со мной)</label>
-      <div class="row" style="margin-top:12px"><button id="notifBtn">Разрешить уведомления</button><button id="testBtn">Проверить уведомление</button></div>
+      <div class="row" style="margin-top:12px">
+        <button id="notifBtn">Разрешить уведомления</button>
+        <button id="testBtn">Проверить уведомление</button>
+      </div>
     </section>
+
+    <!-- Код семьи и приглашение -->
     <section class="card" style="margin-top:14px">
       <h2>Код семьи</h2>
-      <div class="row"><span class="code" id="codeShow"></span><button id="copy">Пригласить родных</button></div>
+      <div class="row">
+        <span class="code" id="codeShow"></span>
+        <button id="copy">Пригласить родных</button>
+      </div>
       <p class="note">Отправьте ссылку членам семьи. Уведомления приходят, пока приложение открыто на экране: пока включена передача, экран не гаснет. На iPhone добавьте сайт на экран «Домой».</p>
-      <button id="leave" style="width:100%;margin-top:10px">Выйти из семьи</button>
+      <p class="note">Чтобы показать адрес и построить маршрут, координаты (без имён и номеров) отправляются в открытые сервисы OpenStreetMap.</p>
+      <button class="stop" id="leave" style="width:100%;margin-top:10px">Выйти из семьи</button>
     </section>
   </div>
-  <div class="card" id="dialog" hidden style="position:fixed;left:16px;right:16px;bottom:16px;max-width:560px;margin:auto;z-index:1000;box-shadow:0 10px 40px #0005">
+
+
+  <!-- ============ Всплывающее окно ============ -->
+  <div class="card dialog" id="dialog" hidden>
     <p id="dialogText" style="margin:0 0 12px"></p>
-    <div class="row"><button id="dialogNo">Отмена</button><button class="stop" id="dialogYes">Да</button></div>
+    <div class="row">
+      <button id="dialogNo">Отмена</button>
+      <button class="pri" id="dialogYes">Да</button>
+    </div>
   </div>
+
 </main>
 
+<!-- Библиотеки: карта и связь (MQTT) -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script>
-{
-const $=id=>document.getElementById(id);
-const store={get(k){try{return localStorage.getItem('sr_'+k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem('sr_'+k):localStorage.setItem('sr_'+k,v)}catch(e){}}};
 
-// Два бесплатных публичных MQTT-сервера: пишем в оба, читаем из обоих — если один недоступен, работает второй.
-let BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
-try{const o=JSON.parse(store.get('brokers'));if(Array.isArray(o)&&o.length)BROKERS=o}catch(e){}
-
-const STALE=3*60*1000;          // позиция старше 3 минут не учитывается
-const HEARTBEAT=60*1000;        // даже стоя на месте, обновляем раз в минуту
-const COLORS=['#1b4d3e','#e0592a','#3d5afe','#a64d6e','#c58a12','#2e8b57','#7a4fd1','#0f8a9d'];
-const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const enc=new TextEncoder(),dec=new TextDecoder();
-
-let me={id:store.get('id'),name:store.get('name')||''};
-if(!me.id){me.id=[...crypto.getRandomValues(new Uint8Array(9))].map(b=>ALPH[b%32]).join('');store.set('id',me.id)}
-let code=null,key=null,base=null,clients=[],members={},watchId=null,hbTimer=null,lastPos=null,lastPubAt=0,wake=null,map=null,markers={},fitted=false,nearState={},swReg=null,renderQueued=false;
-
-const colorOf=id=>COLORS[[...id].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
-const norm=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-const pretty=c=>c.match(/.{1,4}/g).join('-');
-const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
-const b64=u=>btoa(String.fromCharCode(...u));
-const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-function dist(a,b){const R=6371000,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r;
-  const h=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
-const fmt=m=>m<1000?Math.round(m)+' м':(m/1000).toFixed(1).replace('.',',')+' км';
-const ago=ts=>{const s=Math.max(0,(Date.now()-ts)/1000);return s<60?'только что':s<3600?Math.round(s/60)+' мин назад':Math.round(s/3600)+' ч назад'};
-
-// ---------- Шифрование: ключ и адрес канала выводятся из кода семьи ----------
-async function deriveKey(c){
-  const raw=await crypto.subtle.importKey('raw',enc.encode(c),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('semya-ryadom/v1'),iterations:150000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-}
-async function seal(obj){const iv=crypto.getRandomValues(new Uint8Array(12));
-  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(obj))));
-  const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return b64(out)}
-async function open_(s){try{const u=unb64(s);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},key,u.slice(12));return JSON.parse(dec.decode(pt))}catch(e){return null}}
-
-// ---------- Связь ----------
-function connect(){
-  clients.forEach(c=>c.end(true));clients=[];
-  $('netState').hidden=false;
-  for(const url of BROKERS){
-    const c=mqtt.connect(url,{protocolVersion:+store.get('proto')||5,clean:true,keepalive:30,reconnectPeriod:5000,connectTimeout:10000,clientId:'sr_'+me.id+'_'+Math.random().toString(36).slice(2,8)});
-    c.on('connect',()=>{c.subscribe(base+'/m/+',{qos:1});netUI();announce()});
-    c.on('message',(t,p)=>onMessage(t,p));
-    ['close','offline','error'].forEach(ev=>c.on(ev,netUI));
-    clients.push(c);
-  }
-}
-function netUI(){const n=clients.filter(c=>c.connected).length;$('netDot').classList.toggle('on',n>0);$('netText').textContent=n?'на связи':'нет связи'}
-async function onMessage(topic,payload){
-  const id=topic.split('/').pop();
-  if(!payload||!payload.length){if(id!==me.id){delete members[id];queueRender()}return}
-  const m=await open_(dec.decode(payload));
-  if(!m||m.id!==id||typeof m.ts!=='number')return;
-  m.name=String(m.name||'Без имени').slice(0,24);
-  if(members[id]&&members[id].ts>m.ts)return;
-  members[id]=m;queueRender();
-}
-async function publish(obj){
-  members[me.id]=obj;queueRender();
-  const payload=await seal(obj);
-  for(const c of clients)if(c.connected)c.publish(base+'/m/'+me.id,payload,{qos:1,retain:true,properties:{messageExpiryInterval:86400}});
-}
-function myState(){const s={id:me.id,name:me.name,ts:Date.now(),sharing:watchId!=null};
-  if(s.sharing&&lastPos)Object.assign(s,{lat:lastPos.lat,lng:lastPos.lng,acc:lastPos.acc});return s}
-function announce(){lastPubAt=Date.now();publish(myState())}
-
-// ---------- Вход ----------
-$('name').value=me.name;
-const fromLink=norm(decodeURIComponent(location.hash.slice(1)));
-if(fromLink)$('code').value=pretty(fromLink);
-function needName(){const n=$('name').value.trim().slice(0,24);if(!n){$('name').focus();return false}me.name=n;store.set('name',n);return true}
-$('create').onclick=()=>{if(!needName())return;const c=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>ALPH[b%32]).join('');enter(c)};
-$('join').onclick=()=>{const c=norm($('code').value);if(c.length<8){$('code').focus();return}if(needName())enter(c)};
-$('code').onkeydown=e=>{if(e.key==='Enter')$('join').click()};
-
-async function enter(c){
-  code=c;store.set('code',c);
-  key=await deriveKey(c);
-  base='semyaryadom/v1/'+hex(await crypto.subtle.digest('SHA-256',enc.encode('topic|'+c))).slice(0,40);
-  history.replaceState(null,'',location.pathname+'#'+pretty(c));
-  $('setup').hidden=true;$('app').hidden=false;$('codeShow').textContent=pretty(c);
-  if(!map){map=L.map('map').setView([42.87,74.6],12);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map)}
-  setTimeout(()=>map.invalidateSize(),60);
-  for(const id in markers){map.removeLayer(markers[id]);delete markers[id]}
-  fitted=false;nearState={};members={};connect();
-  if(store.get('sharing')==='1')startSharing();else render();
-}
-
-// ---------- Передача геолокации ----------
-function startSharing(){
-  if(!navigator.geolocation){toast('Браузер не поддерживает геолокацию');return}
-  watchId=navigator.geolocation.watchPosition(p=>{
-    const pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)};
-    const moved=!lastPos||dist(lastPos,pos)>=15;lastPos=pos;
-    if(moved||Date.now()-lastPubAt>15000)announce();
-  },e=>{$('shareNote').textContent=e.code===1?'Доступ к геолокации запрещён. Разрешите его в настройках браузера для этого сайта.':'Не удаётся определить место: '+e.message},
-  {enableHighAccuracy:true,maximumAge:5000,timeout:30000});
-  clearInterval(hbTimer);hbTimer=setInterval(()=>{if(lastPos)announce()},HEARTBEAT);
-  store.set('sharing','1');keepAwake();shareUI();announce();
-}
-function stopSharing(){
-  if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;lastPos=null;clearInterval(hbTimer);
-  store.set('sharing','0');if(wake){wake.release().catch(()=>{});wake=null}shareUI();announce();
-}
-function shareUI(){const on=watchId!=null;
-  $('dot').classList.toggle('on',on);$('shareTitle').textContent=on?'Вы передаёте геолокацию':'Геолокация не передаётся';
-  $('shareNote').textContent=on?'Семья видит, где вы. Держите приложение открытым.':'Нажмите, чтобы семья вас видела';
-  $('shareBtn').textContent=on?'Выключить':'Включить';$('shareBtn').className=on?'stop':'pri'}
-$('shareBtn').onclick=()=>watchId!=null?stopSharing():startSharing();
-async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(watchId!=null)keepAwake();if(code){clients.forEach(c=>{if(!c.connected)c.reconnect()});if(lastPos)announce()}}});
-
-// ---------- Отображение ----------
-function queueRender(){if(!renderQueued){renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;render()})}}
-const isActive=m=>m&&m.sharing&&typeof m.lat==='number'&&typeof m.lng==='number'&&Date.now()-m.ts<STALE;
-function render(){
-  if(!code)return;
-  const R=+$('radius').value,mine=members[me.id],act=Object.values(members).filter(isActive),meOn=isActive(mine);
-  const L_=$('list');L_.innerHTML='';
-  const all=Object.values(members).sort((a,b)=>(a.id===me.id?-1:b.id===me.id?1:a.name.localeCompare(b.name)));
-  if(all.length<2){const li=document.createElement('li');li.textContent='Пока вы одни. Нажмите «Пригласить родных» и отправьте ссылку.';L_.append(li)}
-  for(const m of all){
-    const li=document.createElement('li'),av=document.createElement('span'),nm=document.createElement('div'),sm=document.createElement('small'),d=document.createElement('span');
-    av.className='av';av.style.background=colorOf(m.id);av.textContent=(m.name[0]||'?').toUpperCase();
-    nm.className='nm';nm.textContent=m.name+(m.id===me.id?' (вы)':'');
-    const on=isActive(m);
-    sm.textContent=!m.sharing?'не делится местоположением':!on?'нет свежих данных · '+ago(m.ts):'обновлено '+ago(m.ts)+(m.acc?' · точность ±'+m.acc+' м':'');
-    nm.append(sm);d.className='dist';
-    if(on&&meOn&&m.id!==me.id){const x=dist(mine,m);d.textContent=fmt(x);if(x<=R)li.classList.add('near')}
-    li.append(av,nm,d);L_.append(li);
-  }
-  // Карта
-  for(const id in markers)if(!act.find(m=>m.id===id)){map.removeLayer(markers[id]);delete markers[id]}
-  for(const m of act){
-    const ch=(m.name[0]||'?').toUpperCase().replace(/[<>&"']/g,'');
-    const icon=L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div style="width:34px;height:34px;border-radius:50%;background:${colorOf(m.id)};border:3px solid #fff;box-shadow:0 2px 8px #0006;color:#fff;font:700 15px Onest,sans-serif;display:grid;place-items:center">${ch}</div>`});
-    if(markers[m.id])markers[m.id].setLatLng([m.lat,m.lng]).setIcon(icon);
-    else{markers[m.id]=L.marker([m.lat,m.lng],{icon}).addTo(map);}
-    markers[m.id].unbindTooltip().bindTooltip(m.name+(m.id===me.id?' (вы)':''));
-  }
-  if(act.length&&!fitted){fitted=true;map.fitBounds(L.latLngBounds(act.map(m=>[m.lat,m.lng])).pad(0.4),{maxZoom:16})}
-  checkNear(act,R);
-}
-setInterval(render,20000);
-
-// Уведомление при входе в радиус; повторное — только после удаления дальше радиуса +25%
-function checkNear(act,R){
-  const all=$('allPairs').checked,now=[];
-  for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){
-    const a=act[i],b=act[j];if(!all&&a.id!==me.id&&b.id!==me.id)continue;
-    const k=[a.id,b.id].sort().join('|'),d=dist(a,b);
-    if(d<=R){now.push([a,b]);if(nearState[k]!=='near'){nearState[k]='near';
-        const other=a.id===me.id?b:b.id===me.id?a:null;
-        notify(other?other.name+' рядом с вами':a.name+' и '+b.name+' рядом','Расстояние '+fmt(d),k)}}
-    else if(d>R*1.25)nearState[k]='far';
-  }
-  $('banner').hidden=!now.length;
-  $('banner').textContent=now.length?'Рядом (ближе '+fmt(R)+'): '+now.map(([a,b])=>(a.id===me.id?'вы':a.name)+' и '+(b.id===me.id?'вы':b.name)).join('; '):'';
-}
-async function notify(title,body,tag){
-  try{if(navigator.vibrate)navigator.vibrate([250,120,250])}catch(e){}
-  beep();
-  if(!('Notification' in window)||Notification.permission!=='granted')return;
-  try{const r=swReg||(navigator.serviceWorker&&await navigator.serviceWorker.getRegistration());
-    if(r)await r.showNotification(title,{body,tag,icon:'icon.svg',badge:'icon.svg',renotify:true,vibrate:[250,120,250]});else new Notification(title,{body,tag})}catch(e){}
-}
-function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.3)}catch(e){}}
-
-// ---------- Настройки и прочее ----------
-$('radius').value=store.get('radius')||'200';
-$('allPairs').checked=store.get('allPairs')==='1';
-$('radius').onchange=()=>{store.set('radius',$('radius').value);nearState={};render()};
-$('allPairs').onchange=()=>{store.set('allPairs',$('allPairs').checked?'1':'0');render()};
-function notifLabel(){if('Notification' in window&&Notification.permission==='granted')$('notifBtn').textContent='Уведомления включены'}
-notifLabel();
-$('notifBtn').onclick=async()=>{if(!('Notification' in window)){toast('Этот браузер не поддерживает уведомления. На iPhone сначала добавьте сайт на экран «Домой» и откройте его оттуда.');return}
-  const p=await Notification.requestPermission();if(p!=='granted')toast('Уведомления запрещены. Включите их в настройках браузера для этого сайта.');notifLabel()};
-$('testBtn').onclick=()=>notify('Проверка','Так будет выглядеть уведомление','test');
-$('copy').onclick=async()=>{const u=location.origin+location.pathname+'#'+pretty(code);
-  const text='Присоединяйся к нашей семье в «Семья рядом»: '+u;
-  try{if(navigator.share){await navigator.share({title:'Семья рядом',text,url:u});return}}catch(e){if(e.name==='AbortError')return}
-  try{await navigator.clipboard.writeText(u);$('copy').textContent='Ссылка скопирована'}catch(e){toast(u)}};
-$('leave').onclick=()=>ask('Выйти из семьи? Передача остановится, а ваша запись будет удалена.',()=>{
-  if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;clearInterval(hbTimer);
-  for(const c of clients)if(c.connected)c.publish(base+'/m/'+me.id,'',{qos:1,retain:true});
-  setTimeout(()=>{clients.forEach(c=>c.end());store.set('code',null);store.set('sharing','0');location.href=location.pathname},700)});
-function toast(t){const d=$('dialog');$('dialogText').textContent=t;$('dialogNo').textContent='Понятно';$('dialogYes').hidden=true;d.hidden=false;$('dialogNo').onclick=()=>d.hidden=true}
-function ask(t,yes){const d=$('dialog');$('dialogText').textContent=t;$('dialogNo').textContent='Отмена';$('dialogYes').hidden=false;$('dialogYes').textContent='Выйти';d.hidden=false;
-  $('dialogNo').onclick=()=>d.hidden=true;$('dialogYes').onclick=()=>{d.hidden=true;yes()}}
-
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(()=>{});
-window.addEventListener('hashchange',()=>{const c=norm(decodeURIComponent(location.hash.slice(1)));if(c&&c!==code&&me.name)enter(c)});
-
-// Автовход: ссылка-приглашение с кодом или сохранённая семья
-const saved=store.get('code');
-if(fromLink&&me.name)enter(fromLink);
-else if(!fromLink&&saved&&me.name)enter(saved);
-}
-</script>
+<!-- Код приложения. Порядок важен: сначала настройки и помощники, в конце — запуск. -->
+<script src="js/config.js"></script>    <!-- настройки, состояние приложения -->
+<script src="js/utils.js"></script>     <!-- мелкие помощники: расстояние, форматирование -->
+<script src="js/crypto.js"></script>    <!-- шифрование кодом семьи -->
+<script src="js/network.js"></script>   <!-- связь с семьёй через MQTT -->
+<script src="js/location.js"></script>  <!-- передача своей геолокации -->
+<script src="js/profile.js"></script>   <!-- фото, имя, номер WhatsApp -->
+<script src="js/address.js"></script>   <!-- адрес по координатам -->
+<script src="js/route.js"></script>     <!-- маршрут до члена семьи -->
+<script src="js/ui.js"></script>        <!-- список, карта, карточка, уведомления -->
+<script src="js/main.js"></script>      <!-- вход в семью, кнопки, запуск -->
 </body>
 </html>
