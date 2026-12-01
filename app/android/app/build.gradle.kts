@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "kg.orunbekovy.orunbekovy"
-    compileSdk = flutter.compileSdkVersion
+    // Пакет уведомлений и androidx.core требуют компиляции под Android 37.
+    // На каких телефонах работает приложение, это не меняет (см. minSdk).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
