@@ -16,6 +16,7 @@ import 'package:typed_data/typed_data.dart' as typed;
 
 import '../background/service.dart';
 import '../core/assistant.dart';
+import '../core/smart.dart';
 import '../core/games.dart';
 import '../core/keyring.dart';
 import '../core/alerts.dart';
@@ -28,6 +29,7 @@ import '../core/util.dart';
 import '../core/web_bridge.dart';
 import '../services/device.dart';
 import '../services/geo.dart';
+import '../services/weather.dart';
 
 part 'chat_logic.dart';
 part 'social_logic.dart';

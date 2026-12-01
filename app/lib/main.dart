@@ -38,10 +38,26 @@ class App extends StatefulWidget {
 
 class _AppState extends State<App> {
   StreamSubscription<String>? _toasts;
+  late ThemeMode _mode = widget.state.themeMode;
+  late bool _inFamily = widget.state.inFamily;
+
+  /// Всё приложение перестраиваем, только когда сменилась тема или вошли/вышли из семьи.
+  /// Остальные обновления (позиции, сообщения — десятки в минуту) перерисовывают
+  /// только те экраны, которые их показывают.
+  void _onState() {
+    final s = widget.state;
+    if (s.themeMode != _mode || s.inFamily != _inFamily) {
+      setState(() {
+        _mode = s.themeMode;
+        _inFamily = s.inFamily;
+      });
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    widget.state.addListener(_onState);
     // Сообщения от логики («неправильный номер», «место добавлено»…) — на любом экране
     _toasts = widget.state.toasts.stream.listen((t) {
       messenger.currentState
@@ -54,6 +70,7 @@ class _AppState extends State<App> {
 
   @override
   void dispose() {
+    widget.state.removeListener(_onState);
     _toasts?.cancel();
     super.dispose();
   }
@@ -62,24 +79,19 @@ class _AppState extends State<App> {
   Widget build(BuildContext context) {
     return AppScope(
       state: widget.state,
-      child: Builder(
-        builder: (context) {
-          final s = AppScope.of(context);
-          return MaterialApp(
-            title: appName,
-            debugShowCheckedModeBanner: false,
-            scaffoldMessengerKey: messenger,
-            theme: buildTheme(Brightness.light),
-            darkTheme: buildTheme(Brightness.dark),
-            themeMode: s.themeMode,
-            home: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: s.inFamily
-                  ? const Home(key: ValueKey('home'))
-                  : const SetupScreen(key: ValueKey('setup')),
-            ),
-          );
-        },
+      child: MaterialApp(
+        title: appName,
+        debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: messenger,
+        theme: lightTheme,
+        darkTheme: darkTheme,
+        themeMode: _mode,
+        home: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          child: _inFamily
+              ? const Home(key: ValueKey('home'))
+              : const SetupScreen(key: ValueKey('setup')),
+        ),
       ),
     );
   }

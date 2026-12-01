@@ -4,8 +4,6 @@
 // место, SOS и приглашения в игру. Поле ввода — внизу экрана.
 // =============================================================================
 
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -218,8 +216,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(60),
         child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: Frost(
             child: Container(
               decoration: BoxDecoration(
                 color: p.glass,
@@ -499,8 +496,7 @@ class _ComposerState extends State<_Composer> {
     final s = AppScope.of(context);
     final r = widget.replyTo;
     return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+      child: Frost(
         child: Container(
           decoration: BoxDecoration(
             color: p.glass,

@@ -363,29 +363,129 @@ extension SocialLogic on AppState {
       case HelpIntent():
         _say(assistantHelp);
         return;
+      case TimeIntent():
+        _say(timeAnswer(DateTime.now()));
+        return;
+      case DateIntent():
+        _say(dateAnswer(DateTime.now()));
+        return;
+      case CalcIntent(:final result):
+        _say(calcAnswer(result));
+        return;
+      case GreetIntent():
+        _say(
+          '${greeting(DateTime.now())} Чем помочь? Например: «где папа», «до работы», «какая погода».',
+        );
+        return;
+      case ThanksIntent():
+        _say('Пожалуйста! Обращайтесь 🙂');
+        return;
+      case JokeIntent():
+        _say(joke(now() ~/ 1000));
+        return;
+      case WeatherIntent():
+        assistantBusy = true;
+        _changed();
+        final mine = myPos;
+        final report = await weatherText(
+          mine ?? defaultCenter,
+          where: mine != null ? 'у вас' : 'в Бишкеке',
+        );
+        assistantBusy = false;
+        _say(report ?? 'Не удалось узнать погоду — проверьте интернет.');
+        return;
+      case WhereAmIIntent():
+        assistantBusy = true;
+        _changed();
+        final pos = myPos ?? await _posOnce();
+        final address = pos == null ? null : await addressOf(pos);
+        assistantBusy = false;
+        _say(
+          pos == null
+              ? 'Не получилось определить, где вы: включите геолокацию и разрешите её приложению.'
+              : 'Вы здесь: ${address ?? '${pos.lat.toStringAsFixed(5)}, ${pos.lng.toStringAsFixed(5)}'}.',
+          'map',
+        );
+        return;
+      case WhoOnlineIntent():
+        final online = [
+          for (final m in members.values)
+            if (m.active) m.id == myId ? 'вы' : m.name,
+        ];
+        _say(
+          online.isEmpty
+              ? 'Сейчас никто не делится местоположением.'
+              : 'Делятся местом сейчас: ${online.join(', ')}.',
+          online.isEmpty ? null : 'map',
+        );
+        return;
+      case DistanceIntent(:final member):
+        final seen = lastKnown[member.id];
+        final me = myPos ?? lastKnown[myId]?.p;
+        if (seen == null) {
+          _say('${member.name} сейчас не делится местоположением.');
+        } else if (me == null) {
+          _say(
+            'Чтобы посчитать расстояние, включите свою геолокацию. ${member.name} — ${addrText(member.id)}.',
+            'member:${member.id}',
+          );
+        } else {
+          final d = dist(me, seen.p);
+          _say(
+            d < 60
+                ? '${member.name} совсем рядом с вами.'
+                : '${member.name} — в ${fmtDist(d)} от вас (по прямой)'
+                      '${member.active ? '' : ', последнее известное место ${ago(seen.ts)}'}.',
+            'member:${member.id}',
+          );
+        }
+        return;
+      case ShareIntent(:final on):
+        if (on == sharing) {
+          _say(
+            on
+                ? 'Геолокация уже передаётся — семья видит, где вы.'
+                : 'Геолокация и так не передаётся.',
+          );
+          return;
+        }
+        if (on) {
+          await startSharing();
+          _say(
+            sharing
+                ? 'Включил передачу геолокации — семья видит, где вы.'
+                : 'Не получилось включить: разрешите приложению геолокацию.',
+          );
+        } else {
+          await stopSharing();
+          _say('Выключил передачу геолокации.');
+        }
+        return;
       case null:
         break;
     }
 
-    // Не команда — спросить Claude
-    if (aiKey.isEmpty) {
-      _say(
-        'Это не похоже на команду. Чтобы я отвечал на любые вопросы, добавьте свой ключ Claude в «Профиле».\n\n$assistantHelp',
-      );
-      return;
-    }
+    // Не команда — вопрос для ИИ: свой ключ Claude, если указан, иначе бесплатный ИИ без ключа
     assistantBusy = true;
     _changed();
-    final res = await askClaude(
-      apiKey: aiKey,
-      system: _assistantContext(),
-      history: [
-        for (final m in assistantLog.skip(
-          assistantLog.length > 12 ? assistantLog.length - 12 : 0,
-        ))
-          (user: m.user, text: m.text),
-      ],
-    );
+    final history = [
+      for (final m in assistantLog.skip(
+        assistantLog.length > 12 ? assistantLog.length - 12 : 0,
+      ))
+        (user: m.user, text: m.text),
+    ];
+    var res = aiKey.isEmpty
+        ? await askFreeAi(history)
+        : await askClaude(
+            apiKey: aiKey,
+            system: _assistantContext(),
+            history: history,
+          );
+    // Claude не ответил (ключ, лимиты, связь) — пробуем бесплатный ИИ
+    if (res.text == null && aiKey.isNotEmpty) {
+      final free = await askFreeAi(history);
+      if (free.text != null) res = free;
+    }
     assistantBusy = false;
     _say(res.text ?? res.error ?? 'Не получилось ответить');
   }

@@ -4,8 +4,8 @@
 // =============================================================================
 
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Наши цвета
 @immutable
@@ -81,6 +81,25 @@ class Palette extends ThemeExtension<Palette> {
     read: Color(0xFF9FE0FF),
   );
 
+  /// Стекло плотнее — для браузера, где оно без размытия (см. frostedGlass)
+  Palette solidGlass() => Palette(
+    bg: bg,
+    ink: ink,
+    mute: mute,
+    line: line,
+    glass: glass.withValues(alpha: .94),
+    glassEdge: glassEdge,
+    glassShadow: glassShadow,
+    field: field,
+    bubble: bubble,
+    mine: mine,
+    acc: acc,
+    sel: sel,
+    soft: soft,
+    soft2: soft2,
+    read: read,
+  );
+
   @override
   Palette copyWith() => this;
 
@@ -93,11 +112,20 @@ extension PaletteX on BuildContext {
   Palette get pal => Theme.of(this).extension<Palette>()!;
 }
 
+/// Размытие «стекла» пересчитывается каждый кадр (карта, прокрутка чата) и в браузере
+/// сильно тормозит на телефонах. Там стекло без размытия, зато плотнее.
+const frostedGlass = !kIsWeb;
+
+/// Темы считаются один раз (раньше — заново при каждом обновлении экрана)
+final lightTheme = buildTheme(Brightness.light);
+final darkTheme = buildTheme(Brightness.dark);
+
 ThemeData buildTheme(Brightness b) {
   final p = b == Brightness.dark ? Palette.dark : Palette.light;
   final base = ThemeData(
     useMaterial3: true,
     brightness: b,
+    fontFamily: 'Onest', // шрифт внутри приложения (pubspec.yaml)
     colorScheme: ColorScheme.fromSeed(
       seedColor: p.acc,
       brightness: b,
@@ -108,9 +136,8 @@ ThemeData buildTheme(Brightness b) {
     splashFactory: InkSparkle.splashFactory,
   );
   return base.copyWith(
-    extensions: [p],
-    textTheme: GoogleFonts.onestTextTheme(base.textTheme)
-        .apply(bodyColor: p.ink, displayColor: p.ink),
+    extensions: [frostedGlass ? p : p.solidGlass()],
+    textTheme: base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.field,

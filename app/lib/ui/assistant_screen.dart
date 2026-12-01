@@ -1,6 +1,7 @@
 // =============================================================================
 // assistant_screen.dart — помощник: команды («до работы», «где папа»,
-// «позвони маме», «напиши семье …») и вопросы к Claude. Голосовой ввод.
+// «позвони маме», «напиши семье …»), погода, калькулятор и вопросы
+// к бесплатному ИИ без ключа (или к Claude со своим ключом). Голосовой ввод.
 // =============================================================================
 
 import 'package:flutter/material.dart';
@@ -12,10 +13,13 @@ import 'widgets.dart';
 
 const _hints = [
   'До работы',
-  'Маршрут домой пешком',
   'Где папа?',
   'Кто дома?',
+  'Какая погода?',
   'У кого садится батарея?',
+  'Сколько будет 25×4?',
+  'Расскажи анекдот',
+  'Что приготовить на ужин?',
 ];
 
 class AssistantScreen extends StatefulWidget {
@@ -85,7 +89,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 Text(
                   s.assistantBusy
                       ? 'думает…'
-                      : (s.aiKey.isEmpty ? 'команды' : 'команды и Claude'),
+                      : (s.aiKey.isEmpty
+                            ? 'команды и бесплатный ИИ'
+                            : 'команды и Claude'),
                   style: TextStyle(
                     fontSize: 13,
                     color: s.assistantBusy ? p.acc : p.mute,
@@ -122,7 +128,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Скажите или напишите: «до работы», «где папа», «позвони маме», «напиши семье купи хлеб».',
+                              'Скажите или напишите: «до работы», «где папа», «позвони маме», «напиши семье купи хлеб» — '
+                              'или задайте любой вопрос. Ключ не нужен.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: p.mute),
                             ),

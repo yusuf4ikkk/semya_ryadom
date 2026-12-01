@@ -41,12 +41,25 @@ bool? _withLocation; // с каким типом служба запущена �
 /// Служба запущена: тогда состояние семье отправляет она, и уведомления — тоже она
 bool bgActive = false;
 
-/// Запустить (или перезапустить с другим типом) службу для текущей семьи
+/// Запустить (или перезапустить с другим типом) службу для текущей семьи.
+/// Если служба уже работает с тем же типом (например, после перезагрузки телефона
+/// или когда приложение открыли снова) — не трогаем её: связь не прерывается.
 Future<void> bgStart({required bool location}) async {
   if (!bgSupported) return;
   try {
+    // Без «Разрешить всегда» Android 14+ не даст службе с геолокацией запуститься
+    // после перезагрузки — тогда она запустится, когда откроют приложение.
+    final boot =
+        !location ||
+        await Geolocator.checkPermission() == LocationPermission.always;
     if (await _svc.isRunning()) {
+      _withLocation ??= switch (Store.get('bgWith')) {
+        '1' => true,
+        '0' => false,
+        _ => null,
+      };
       if (_withLocation == location) {
+        await _configure(location: location, boot: boot);
         bgActive = true;
         return;
       }
@@ -65,11 +78,20 @@ Future<void> bgStart({required bool location}) async {
             importance: Importance.low,
           ),
         );
-    await _svc.configure(
+    await _configure(location: location, boot: boot);
+    bgActive = await _svc.startService();
+    _withLocation = location;
+    await Store.set('bgWith', location ? '1' : '0');
+  } catch (_) {}
+}
+
+/// Настройки службы (только сохраняются — работающую службу не перезапускают)
+Future<void> _configure({required bool location, required bool boot}) =>
+    _svc.configure(
       androidConfiguration: AndroidConfiguration(
         onStart: bgMain,
         autoStart: false,
-        autoStartOnBoot: true,
+        autoStartOnBoot: boot,
         isForegroundMode: true,
         notificationChannelId: _channelId,
         foregroundServiceNotificationId: _noteId,
@@ -82,10 +104,6 @@ Future<void> bgStart({required bool location}) async {
       ),
       iosConfiguration: IosConfiguration(autoStart: false),
     );
-    bgActive = await _svc.startService();
-    _withLocation = location;
-  } catch (_) {}
-}
 
 Future<void> bgStop() async {
   if (!bgSupported) return;
@@ -94,6 +112,7 @@ Future<void> bgStop() async {
   } catch (_) {}
   _withLocation = null;
   bgActive = false;
+  await Store.set('bgWith', null);
 }
 
 void bgInvoke(String method, [Map<String, dynamic>? arg]) {

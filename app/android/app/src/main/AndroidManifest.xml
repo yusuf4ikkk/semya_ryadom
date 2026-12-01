@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <!-- «Разрешить всегда»: передача не прерывается, когда приложение закрыто и после перезагрузки -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+    <!-- Просьба не усыплять приложение ради экономии батареи (иначе пропадают геолокация и уведомления) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <!-- Фоновая служба: на связи с семьёй и уведомления, даже когда приложение закрыто -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING"/>
     <!-- Служба снова запускается после перезагрузки телефона -->

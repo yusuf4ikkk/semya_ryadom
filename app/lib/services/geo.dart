@@ -14,6 +14,25 @@ import '../core/util.dart';
 
 final _headers = kIsWeb ? <String, String>{} : {'User-Agent': userAgent};
 
+/// Адрес одной точки (для «где я» у помощника)
+Future<String?> addressOf(Pos p) async {
+  try {
+    final r = await http
+        .get(
+          Uri.parse(
+            '$geoUrl?format=jsonv2&lat=${p.lat.toStringAsFixed(6)}&lon=${p.lng.toStringAsFixed(6)}'
+            '&zoom=18&addressdetails=1&accept-language=ru',
+          ),
+          headers: _headers,
+        )
+        .timeout(const Duration(seconds: 12));
+    if (r.statusCode == 200) {
+      return Geocoder.format(jsonDecode(utf8.decode(r.bodyBytes)));
+    }
+  } catch (_) {}
+  return null;
+}
+
 /// Адреса: не чаще 1 запроса в секунду (правило Nominatim), с кэшем
 class Geocoder {
   final _cache = <String, String>{};

@@ -2,12 +2,11 @@
 // home.dart — главный экран: шапка, 4 раздела и нижняя панель-островок
 // =============================================================================
 
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../core/config.dart';
 import '../state/app_state.dart';
+import 'always_on.dart';
 import 'assistant_screen.dart';
 import 'chats_tab.dart';
 import 'family_tab.dart';
@@ -39,6 +38,11 @@ class _HomeState extends State<Home> {
         s.setForeground(st == AppLifecycleState.resumed);
       },
     );
+    // Android: один раз предложить «Работать всегда» — чтобы уведомления и геолокация
+    // приходили, даже когда приложение закрыто (после системного вопроса об уведомлениях)
+    Future.delayed(const Duration(seconds: 4), () {
+      if (mounted) offerAlwaysOn(context, once: true);
+    });
   }
 
   @override
@@ -58,8 +62,7 @@ class _HomeState extends State<Home> {
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(64),
         child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: Frost(
             child: Container(
               decoration: BoxDecoration(
                 color: p.glass,
