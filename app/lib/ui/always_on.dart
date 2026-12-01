@@ -15,7 +15,6 @@ import '../background/service.dart' show bgStart, bgSupported;
 import '../core/store.dart';
 import '../services/device.dart' show askNotifications;
 import '../services/power.dart';
-import '../state/app_state.dart';
 import 'theme.dart';
 import 'widgets.dart';
 

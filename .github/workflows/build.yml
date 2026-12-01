@@ -54,12 +54,6 @@ jobs:
       - name: Сайт
         run: flutter build web --release
 
-      # Обновлённый pubspec.lock (если поменялись зависимости) — положить в репозиторий
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pubspec-lock
-          path: app/pubspec.lock
-
       - uses: actions/upload-artifact@v4
         with:
           name: web
