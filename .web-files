@@ -3,6 +3,10 @@ assets/AssetManifest.bin
 assets/AssetManifest.bin.json
 assets/FontManifest.json
 assets/NOTICES
+assets/assets/fonts/Onest-Bold.ttf
+assets/assets/fonts/Onest-Medium.ttf
+assets/assets/fonts/Onest-Regular.ttf
+assets/assets/fonts/Onest-SemiBold.ttf
 assets/assets/icon.png
 assets/fonts/MaterialIcons-Regular.otf
 assets/packages/cupertino_icons/assets/CupertinoIcons.ttf
