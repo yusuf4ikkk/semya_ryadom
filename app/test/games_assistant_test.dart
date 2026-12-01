@@ -105,7 +105,8 @@ void main() {
     });
     test('обычный вопрос — не команда', () {
       expect(parse('какой рецепт плова?'), isNull);
-      expect(parse('расскажи анекдот'), isNull);
+      expect(parse('привет, как сварить плов?'), isNull);
+      expect(parse('расскажи анекдот'), isA<JokeIntent>());
     });
   });
 

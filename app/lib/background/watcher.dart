@@ -291,8 +291,10 @@ class FamilyWatcher {
       final msg = m['type'] == 'del' ? null : ChatMsg.parse(m);
       if (msg == null || msg.type == 'react') return;
       _seenChat.add('$conv:$msgId');
+      // Сообщения, пришедшие, пока телефон был без связи (метро, сон, нет сети),
+      // тоже показываем — до 12 часов; старее запуска службы — нет (их уже видели)
       if (msg.from == me.id ||
-          now() - msg.ts > 10 * 60 * 1000 ||
+          now() - msg.ts > 12 * 3600 * 1000 ||
           msg.ts < _startedAt - 60000) {
         return;
       }

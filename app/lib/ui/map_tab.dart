@@ -17,6 +17,7 @@ import '../core/keyring.dart';
 import '../core/util.dart';
 import '../services/device.dart';
 import '../state/app_state.dart';
+import 'always_on.dart';
 import 'chats_tab.dart' show openConversation;
 import 'theme.dart';
 import 'widgets.dart';
@@ -1245,7 +1246,11 @@ class _ShareButtonState extends State<_ShareButton>
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () async {
-                  if (!on) return s.startSharing();
+                  if (!on) {
+                    await s.startSharing();
+                    if (s.sharing && context.mounted) await offerAlwaysOn(context);
+                    return;
+                  }
                   if (await confirm(
                     context,
                     'Выключить передачу геолокации? Семья перестанет видеть, где вы.',

@@ -7,8 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../background/service.dart' show bgSupported;
 import '../core/util.dart';
 import '../services/device.dart';
+import 'always_on.dart';
 import 'theme.dart';
 import '../state/app_state.dart';
 import 'widgets.dart';
@@ -114,12 +116,19 @@ class _ProfileTabState extends State<ProfileTab> with HiddenTabCache {
                 ),
                 Switch(
                   value: s.sharing,
-                  onChanged: (v) => v ? s.startSharing() : s.stopSharing(),
+                  onChanged: (v) async {
+                    if (!v) return s.stopSharing();
+                    await s.startSharing();
+                    // Чтобы передача не прерывалась, когда приложение закрыто
+                    if (s.sharing && context.mounted) await offerAlwaysOn(context);
+                  },
                 ),
               ],
             ),
           ),
           const SizedBox(height: 14),
+          // Работает ли приложение всегда (Android): геолокация и уведомления в фоне
+          if (bgSupported) ...[const AlwaysOnCard(), const SizedBox(height: 14)],
 
           // Мой профиль
           Glass(
@@ -190,10 +199,11 @@ class _ProfileTabState extends State<ProfileTab> with HiddenTabCache {
               children: [
                 const SectionTitle('Помощник (ИИ)'),
                 Text(
-                  'Команды («до работы», «где папа», «позвони маме») работают без ключа. '
-                  'Чтобы помощник отвечал на любые вопросы, вставьте свой ключ Claude API (console.anthropic.com). '
-                  'Ключ хранится только на этом устройстве; вместе с вопросом в Claude уходят имена родных, '
-                  'их места и заряд — чтобы помощник понимал, о ком речь.',
+                  'Помощник работает без ключа: команды («до работы», «где папа», «какая погода») — '
+                  'прямо в телефоне, а на другие вопросы отвечает бесплатный ИИ Pollinations. '
+                  'Ему уходит только текст вопроса — без имён, мест и координат семьи.\n'
+                  'Необязательно: свой ключ Claude API (console.anthropic.com) — тогда отвечает Claude '
+                  'и знает о семье больше (имена, места, заряд). Ключ хранится только на этом устройстве.',
                   style: TextStyle(color: p.mute, fontSize: 13),
                 ),
                 const SizedBox(height: 10),

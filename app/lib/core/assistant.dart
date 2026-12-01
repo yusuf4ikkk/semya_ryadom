@@ -3,9 +3,12 @@
 //
 // 1. Команды понимает сам, без интернета и ключей:
 //    «до работы», «маршрут домой пешком», «где папа», «позвони маме»,
-//    «напиши семье купи хлеб», «напиши папе …», «кто дома», «у кого садится батарея».
-// 2. На остальные вопросы отвечает Claude — если в «Профиле» указан свой ключ API
-//    (хранится только в телефоне). Запрос — прямым HTTP: у Dart нет официального SDK.
+//    «напиши семье купи хлеб», «кто дома», «у кого садится батарея»,
+//    «далеко ли папа», «где я», «кто онлайн», «включи передачу»,
+//    «который час», «какое сегодня число», «сколько будет 25*4», «погода», «анекдот».
+// 2. На остальные вопросы отвечает бесплатный ИИ без ключа (Pollinations):
+//    уходит только текст вопроса — без имён, мест и координат семьи.
+// 3. Если в «Профиле» указан свой ключ Claude — отвечает Claude (он знает о семье больше).
 // =============================================================================
 
 import 'dart:convert';
@@ -13,7 +16,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'config.dart';
 import 'models.dart';
+import 'smart.dart';
 
 /// Что понял помощник
 sealed class Intent {}
@@ -49,6 +54,39 @@ class BatteryIntent extends Intent {}
 
 class HelpIntent extends Intent {}
 
+class TimeIntent extends Intent {}
+
+class DateIntent extends Intent {}
+
+class CalcIntent extends Intent {
+  CalcIntent(this.result);
+  final ({String expr, double value}) result;
+}
+
+class WeatherIntent extends Intent {}
+
+class JokeIntent extends Intent {}
+
+class GreetIntent extends Intent {}
+
+class ThanksIntent extends Intent {}
+
+/// «Далеко ли папа», «сколько до мамы»
+class DistanceIntent extends Intent {
+  DistanceIntent(this.member);
+  final Member member;
+}
+
+class WhereAmIIntent extends Intent {}
+
+class WhoOnlineIntent extends Intent {}
+
+/// «Включи передачу» / «выключи геолокацию»
+class ShareIntent extends Intent {
+  ShareIntent(this.on);
+  final bool on;
+}
+
 /// Основа слова для сравнения падежей: «работы» → «раб», «домой» → «дом», «маме» → «мам»
 String _stem(String w) {
   final s = w
@@ -61,7 +99,10 @@ String _stem(String w) {
 
 bool _sameWord(String a, String b) {
   final x = _stem(a), y = _stem(b);
-  return x.isNotEmpty && y.isNotEmpty && (x.startsWith(y) || y.startsWith(x));
+  if (x.isEmpty || y.isEmpty) return false;
+  // Короткие слова («в», «до», «я») — только точное совпадение: иначе «до» находило «Дочь»
+  if (x.length < 3 || y.length < 3) return x == y;
+  return x.startsWith(y) || y.startsWith(x);
 }
 
 /// Найти место по словам: «работы» → «Работа», «домой» → «Дом», «школу» → «Школа»
@@ -130,6 +171,119 @@ Intent? parseIntent(
           words.first == 'звонок')) {
     final m = findMember(words.skip(1), members, myId);
     if (m != null) return CallIntent(m);
+  }
+
+  // Пример: «сколько будет 25*4», «15% от 200»
+  final c = calc(t);
+  if (c != null) return CalcIntent(c);
+
+  // Вежливость — только короткие фразы («привет, как сварить плов?» — вопрос для ИИ)
+  if (words.length <= 3) {
+    if (words.any(
+      (w) =>
+          w.startsWith('спасиб') ||
+          w.startsWith('благодар') ||
+          w == 'рахмат' ||
+          w == 'спс',
+    )) {
+      return ThanksIntent();
+    }
+    const hi = {
+      'привет', 'приветик', 'здравствуй', 'здравствуйте', 'здорово', 'салам',
+      'салем', 'саламатсызбы', 'ассаламу', 'хай', 'hello', 'hi', 'добрый', 'доброе', 'доброй',
+    };
+    if (hi.contains(words.first)) return GreetIntent();
+  }
+
+  // Время и дата
+  if (RegExp(
+    r'^(а\s+)?(сколько\s+(сейчас\s+)?времени|который\s+(сейчас\s+)?час|сколько\s+сейчас\s+времени|какое\s+(сейчас\s+)?время|время|точное\s+время)\s*\??$',
+  ).hasMatch(t)) {
+    return TimeIntent();
+  }
+  if (RegExp(
+    r'(какое|какой)\s+(сегодня\s+)?(число|день(\s+недели)?|дата)|сегодняшн\S*\s+дат|^дата\s*\??$|^какое\s+сегодня',
+  ).hasMatch(t)) {
+    return DateIntent();
+  }
+
+  // Погода
+  if (words.any(
+    (w) =>
+        w.startsWith('погод') ||
+        w.startsWith('температур') ||
+        w.startsWith('дожд') ||
+        w.startsWith('зонт'),
+  )) {
+    return WeatherIntent();
+  }
+
+  // Шутка
+  if (words.any(
+    (w) =>
+        w.startsWith('анекдот') ||
+        w.startsWith('шутк') ||
+        w.startsWith('шутку') ||
+        w.startsWith('пошути') ||
+        w.startsWith('рассмеши'),
+  )) {
+    return JokeIntent();
+  }
+
+  // Передача геолокации: «включи передачу», «поделись местом», «выключи геолокацию»
+  final aboutSharing = words.any(
+    (w) =>
+        w.startsWith('передач') ||
+        w.startsWith('геолокац') ||
+        w.startsWith('местоположен') ||
+        w.startsWith('мест'),
+  );
+  if (aboutSharing && words.isNotEmpty) {
+    final f = words.first;
+    if (f.startsWith('выключ') ||
+        f.startsWith('отключ') ||
+        f.startsWith('останов') ||
+        f.startsWith('прекрат') ||
+        f == 'не') {
+      return ShareIntent(false);
+    }
+    if (f.startsWith('включ') ||
+        f.startsWith('поделись') ||
+        f.startsWith('делись') ||
+        f.startsWith('начни') ||
+        f.startsWith('покажи') && has('мое') ||
+        f.startsWith('передавай')) {
+      return ShareIntent(true);
+    }
+  }
+
+  // Где я
+  if ((has('где') && has('я')) ||
+      t.contains('мой адрес') ||
+      t.contains('где нахожусь')) {
+    return WhereAmIIntent();
+  }
+
+  // Кто на связи
+  if (has('кто') &&
+      (has('онлайн') ||
+          has('сети') ||
+          t.contains('на связи') ||
+          words.any((w) => w.startsWith('делит') || w.startsWith('передает')))) {
+    return WhoOnlineIntent();
+  }
+
+  // Далеко ли: «далеко ли папа», «сколько до мамы», «расстояние до бабушки»
+  if (words.any(
+        (w) =>
+            w.startsWith('далек') ||
+            w.startsWith('расстоян') ||
+            w.startsWith('километр') ||
+            w.startsWith('близк'),
+      ) ||
+      (has('сколько') && has('до'))) {
+    final m = findMember(words, members, myId);
+    if (m != null) return DistanceIntent(m);
   }
 
   // Где кто
@@ -272,11 +426,94 @@ Future<({String? text, String? error})> askClaude({
   }
 }
 
+/// Бесплатный ИИ без ключа (Pollinations). Уходит только переписка с помощником —
+/// без имён, мест и координат семьи. Сервис бесплатный и общий: иногда бывает занят.
+Future<({String? text, String? error})> askFreeAi(
+  List<({bool user, String text})> history,
+) async {
+  const system =
+      'Ты — дружелюбный помощник в семейном приложении «$appName». '
+      'Отвечай на языке вопроса (обычно по-русски), коротко и по делу — 1–5 предложений, '
+      'простым текстом без Markdown, таблиц и ссылок. '
+      'Ты не видишь карту и не знаешь, где родные: для этого в приложении есть команды '
+      '«где папа», «кто дома», «до работы», «позвони маме», «напиши семье …» — подскажи их, если спрашивают об этом.';
+  final msgs = [
+    {'role': 'system', 'content': system},
+    for (final m in history)
+      {'role': m.user ? 'user' : 'assistant', 'content': m.text},
+  ];
+  var busy = false;
+  // 1) Совместимый с OpenAI способ: переписка целиком
+  try {
+    final r = await http
+        .post(
+          Uri.parse('https://text.pollinations.ai/openai'),
+          headers: {'content-type': 'application/json'},
+          body: jsonEncode({
+            'model': 'openai-fast',
+            'messages': msgs,
+            'private': true, // не показывать вопрос в общей ленте сервиса
+            'referrer': 'orunbekovy',
+          }),
+        )
+        .timeout(const Duration(seconds: 45));
+    if (r.statusCode == 200) {
+      final body = utf8.decode(r.bodyBytes);
+      String? text;
+      Object? j;
+      try {
+        j = jsonDecode(body);
+      } catch (_) {
+        text = body; // пришёл просто текст
+      }
+      if (j is Map) {
+        final ch = j['choices'];
+        final msg = ch is List && ch.isNotEmpty && ch.first is Map
+            ? (ch.first as Map)['message']
+            : null;
+        if (msg is Map && msg['content'] is String) {
+          text = msg['content'] as String;
+        }
+      } else if (j is String) {
+        text = j;
+      }
+      text = text == null ? null : cleanAiText(text);
+      if (text != null && text.isNotEmpty) return (text: text, error: null);
+    }
+    busy = r.statusCode == 429;
+  } catch (_) {}
+  // 2) Запасной способ: только последний вопрос
+  try {
+    final q = history.lastWhere((m) => m.user).text;
+    final r = await http
+        .get(
+          Uri.https('text.pollinations.ai', '/$q', {
+            'system': system,
+            'private': 'true',
+            'referrer': 'orunbekovy',
+          }),
+        )
+        .timeout(const Duration(seconds: 45));
+    if (r.statusCode == 200) {
+      final text = cleanAiText(utf8.decode(r.bodyBytes));
+      if (text.isNotEmpty) return (text: text, error: null);
+    }
+    busy = busy || r.statusCode == 429;
+  } catch (_) {}
+  return (
+    text: null,
+    error: busy
+        ? 'Бесплатный ИИ сейчас занят — спросите ещё раз через полминуты.'
+        : 'Бесплатный ИИ не ответил — проверьте интернет и спросите ещё раз.',
+  );
+}
+
 const assistantHelp =
-    'Я понимаю команды:\n'
+    'Без интернета и ключей я умею:\n'
     '• «до работы», «маршрут домой пешком», «как доехать до школы»\n'
-    '• «где папа», «кто дома»\n'
-    '• «позвони маме»\n'
-    '• «напиши семье купи хлеб», «напиши папе я выезжаю»\n'
-    '• «у кого садится батарея»\n'
-    'На любые другие вопросы отвечу с помощью Claude — для этого добавьте свой ключ в «Профиле».';
+    '• «где папа», «далеко ли мама», «кто дома», «кто онлайн», «где я»\n'
+    '• «позвони маме», «напиши семье купи хлеб», «напиши папе я выезжаю»\n'
+    '• «у кого садится батарея», «включи передачу»\n'
+    '• «который час», «какое сегодня число», «сколько будет 25*4», «15% от 200»\n'
+    '• «какая погода», «расскажи анекдот»\n'
+    'На любые другие вопросы отвечает бесплатный ИИ — ключ не нужен.';

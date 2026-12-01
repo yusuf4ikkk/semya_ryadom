@@ -41,7 +41,7 @@ jobs:
 
       # Тесты без интернета (live_* ходят на MQTT-серверы — их запускают вручную)
       - name: Тесты
-        run: flutter test test/alerts_test.dart test/crypto_test.dart test/games_assistant_test.dart test/logic_test.dart $(ls test/smart_test.dart 2>/dev/null)
+        run: flutter test test/alerts_test.dart test/crypto_test.dart test/games_assistant_test.dart test/logic_test.dart test/smart_test.dart
 
       - name: APK
         run: flutter build apk --release
@@ -53,6 +53,12 @@ jobs:
 
       - name: Сайт
         run: flutter build web --release
+
+      # Обновлённый pubspec.lock (если поменялись зависимости) — положить в репозиторий
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pubspec-lock
+          path: app/pubspec.lock
 
       - uses: actions/upload-artifact@v4
         with:

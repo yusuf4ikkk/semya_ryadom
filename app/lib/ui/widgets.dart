@@ -5,7 +5,9 @@
 
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../core/config.dart';
@@ -80,7 +82,7 @@ class Glass extends StatelessWidget {
       ), // светлая кромка
       child: child,
     );
-    if (blur) {
+    if (blur && frostedGlass) {
       box = ClipRRect(
         borderRadius: shape,
         child: BackdropFilter(
@@ -106,6 +108,21 @@ class Glass extends StatelessWidget {
       child: box,
     );
   }
+}
+
+/// Размытие того, что под панелью (шапка, поле ввода). В браузере — без размытия:
+/// там оно тормозит (см. frostedGlass), а стекло и так плотнее.
+class Frost extends StatelessWidget {
+  const Frost({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => frostedGlass
+      ? BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: child,
+        )
+      : child;
 }
 
 /// Скрытый раздел не перестраивается: отдаём прошлый виджет — Flutter его не трогает
@@ -369,8 +386,78 @@ Future<bool> confirm(
 
 /* ---------- Голосовой ввод ---------- */
 
+// Один распознаватель на всё приложение. Его события получает та кнопка, которая
+// слушает сейчас (раньше — только самая первая: на других экранах кнопка «зависала»).
 final _speech = SpeechToText();
-bool? _speechOk;
+bool _speechReady = false;
+String? _speechLocale; // русский язык распознавания, найденный на телефоне
+bool _systemLocale = false; // русского нет — распознаём на языке телефона
+_MicButtonState? _listening;
+
+/// Язык: телефону — «ru_RU» (или найденный в списке), браузеру — «ru-RU»
+/// (раньше браузер получал «ru_RU» и не понимал, какой это язык)
+String? get _ruLocale =>
+    _systemLocale ? null : (_speechLocale ?? (kIsWeb ? 'ru-RU' : 'ru_RU'));
+
+const _permissionErrors = {
+  'error_permission',
+  'error_insufficient_permissions',
+  'not-allowed',
+  'service-not-allowed',
+  'audio-capture',
+};
+
+/// Подготовить распознавание. Возвращает текст ошибки или null, если всё готово.
+Future<String?> _prepareSpeech() async {
+  if (_speechReady) return null;
+  String? initError;
+  try {
+    _speechReady = await _speech.initialize(
+      onStatus: (st) => _listening?._onStatus(st),
+      onError: (e) {
+        initError = e.errorMsg;
+        _listening?._onError(e.errorMsg);
+      },
+      // Chrome на Android присылает фразу нарастающими кусками («привет»,
+      // «привет как»…) — берём последнюю целиком, без повторов
+      options: [SpeechConfigOption('web', 'aggregate', false)],
+    );
+  } catch (_) {
+    _speechReady = false;
+  }
+  if (_speechReady) {
+    if (!kIsWeb) {
+      try {
+        String n(String id) => id.toLowerCase().replaceAll('-', '_');
+        final ru = (await _speech.locales())
+            .where((l) => n(l.localeId).startsWith('ru'))
+            .toList();
+        if (ru.isNotEmpty) {
+          _speechLocale = ru
+              .firstWhere(
+                (l) => n(l.localeId) == 'ru_ru',
+                orElse: () => ru.first,
+              )
+              .localeId;
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+  if (kIsWeb) {
+    return 'В этом браузере нет голосового ввода. Откройте сайт в Chrome, Edge или Safari и разрешите микрофон.';
+  }
+  var permission = _permissionErrors.contains(initError);
+  if (!permission) {
+    try {
+      permission = !await _speech.hasPermission;
+    } catch (_) {}
+  }
+  return permission
+      ? 'Разрешите микрофон: Настройки → Приложения → $appName → Разрешения → Микрофон.'
+      : 'На телефоне нет службы распознавания речи. Установите или обновите приложение «Google» '
+            '(в нём — «Голосовой ввод Google») и попробуйте снова.';
+}
 
 /// Кнопка микрофона: говорите — текст появляется в поле ввода
 class MicButton extends StatefulWidget {
@@ -392,7 +479,11 @@ class MicButton extends StatefulWidget {
 class _MicButtonState extends State<MicButton>
     with SingleTickerProviderStateMixin {
   bool _on = false;
+  bool _busy = false; // готовим распознавание — повторные нажатия не считаем
   String _before = '';
+  bool _heard = false; // хоть что-то распознали
+  bool _retried = false; // уже пробовали ещё раз (другой язык / занято)
+  int _session = 0; // номер сеанса: запоздалые события прошлого сеанса не трогают новый
   late final _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
@@ -400,59 +491,133 @@ class _MicButtonState extends State<MicButton>
 
   @override
   void dispose() {
+    _on = false; // запоздалые события сеанса уже ничего не трогают
+    _session++;
     _pulse.dispose();
-    if (_on) _speech.stop();
+    if (_listening == this) {
+      _listening = null;
+      _speech.cancel();
+    }
     super.dispose();
   }
 
-  Future<void> _toggle() async {
-    final s = AppScope.read(context);
-    if (_on) {
-      await _speech.stop();
-      return _stopped();
-    }
-    _speechOk ??= await _speech.initialize(
-      onStatus: (st) {
-        if ((st == 'done' || st == 'notListening') && mounted && _on) {
-          _stopped();
-        }
-      },
-      onError: (_) {
-        if (mounted && _on) _stopped();
-      },
-    );
-    if (_speechOk != true) {
-      s.toast(
-        'Голосовой ввод недоступен: разрешите доступ к микрофону (в браузере — откройте сайт в Chrome).',
-      );
-      return;
-    }
-    _before = widget.controller.text.trim();
-    setState(() => _on = true);
-    _pulse.repeat(reverse: true);
-    await _speech.listen(
-      onResult: (r) {
-        final text = r.recognizedWords;
-        widget.controller.text = _before.isEmpty ? text : '$_before $text';
-        widget.controller.selection = TextSelection.collapsed(
-          offset: widget.controller.text.length,
-        );
-        if (r.finalResult) _stopped();
-      },
-      listenOptions: SpeechListenOptions(
-        localeId: 'ru_RU',
-        partialResults: true,
-        listenMode: ListenMode.dictation,
-        pauseFor: const Duration(seconds: 3),
-      ),
-    );
+  void _toast(String t) {
+    if (mounted) AppScope.read(context).toast(t);
   }
 
-  void _stopped() {
+  Future<void> _toggle() async {
+    if (_on) {
+      // Остановили сами: дождаться последних слов и отправить
+      final session = _session;
+      _listening = null; // ошибки после остановки уже не важны
+      await _speech.stop();
+      Future.delayed(const Duration(milliseconds: 800), () {
+        if (session == _session) _finish();
+      });
+      return;
+    }
+    if (_busy) return;
+    _busy = true;
+    final err = await _prepareSpeech();
+    _busy = false;
+    if (!mounted) return;
+    if (err != null) return _toast(err);
+    _retried = false;
+    await _start();
+  }
+
+  Future<void> _start() async {
+    // Слушает другая кнопка (другой экран) — остановить её
+    final other = _listening;
+    if (other != null && other != this) other._finish(send: false);
+    try {
+      if (_speech.isListening) await _speech.cancel();
+    } catch (_) {}
+    _listening = this;
+    _session++;
+    _before = widget.controller.text.trim();
+    _heard = false;
+    if (!mounted) return;
+    setState(() => _on = true);
+    _pulse.repeat(reverse: true);
+    try {
+      await _speech.listen(
+        onResult: _onResult,
+        listenOptions: SpeechListenOptions(
+          localeId: _ruLocale,
+          partialResults: true,
+          listenMode: ListenMode.dictation,
+          pauseFor: const Duration(seconds: 3),
+          listenFor: const Duration(seconds: 40),
+          cancelOnError: true,
+        ),
+      );
+    } catch (_) {
+      _finish(send: false);
+      _toast('Не получилось включить микрофон. Попробуйте ещё раз.');
+    }
+  }
+
+  void _onResult(SpeechRecognitionResult r) {
+    if (!mounted || !_on) return;
+    final text = r.recognizedWords.trim();
+    if (text.isEmpty) return;
+    _heard = true;
+    widget.controller.text = _before.isEmpty ? text : '$_before $text';
+    widget.controller.selection = TextSelection.collapsed(
+      offset: widget.controller.text.length,
+    );
+    if (r.finalResult) _finish();
+  }
+
+  void _onStatus(String st) {
+    if (st == 'done' || st == 'notListening' || st == 'doneNoResult') {
+      // Чуть подождать: последние слова иногда приходят сразу после «закончил»
+      final session = _session;
+      Future.delayed(const Duration(milliseconds: 400), () {
+        if (session == _session) _finish();
+      });
+    }
+  }
+
+  void _onError(String e) {
+    if (_listening != this) return;
+    // Нет русского языка — повторить на языке телефона; распознаватель занят — ещё раз
+    if (!_retried &&
+        (e.contains('language') || e == 'error_busy') &&
+        !_heard) {
+      _retried = true;
+      if (e.contains('language')) _systemLocale = true;
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted && _listening == this) _start();
+      });
+      return;
+    }
+    _finish(send: _heard);
+    if (_heard) return;
+    if (_permissionErrors.contains(e)) {
+      _toast(
+        kIsWeb
+            ? 'Разрешите микрофон для сайта: значок замка в адресной строке → Микрофон → Разрешить.'
+            : 'Разрешите микрофон: Настройки → Приложения → $appName → Разрешения → Микрофон.',
+      );
+    } else if (e.contains('network') || e.contains('server')) {
+      _toast('Для голосового ввода нужен интернет. Проверьте связь и попробуйте снова.');
+    } else if (e.contains('no_match') ||
+        e.contains('no-speech') ||
+        e.contains('speech_timeout')) {
+      _toast('Не расслышал. Нажмите на микрофон и говорите чуть громче.');
+    }
+  }
+
+  /// Закончили слушать. send — передать текст дальше (например, сразу отправить)
+  void _finish({bool send = true}) {
     if (!_on) return;
+    _on = false;
+    if (_listening == this) _listening = null;
     _pulse.stop();
-    setState(() => _on = false);
-    if (widget.controller.text.trim().isNotEmpty) widget.onDone?.call();
+    if (mounted) setState(() {});
+    if (send && widget.controller.text.trim().isNotEmpty) widget.onDone?.call();
   }
 
   @override
